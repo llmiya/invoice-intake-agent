@@ -1,0 +1,36 @@
+{
+  "invoice_id": "INV-2026-0120",
+  "file": "invoices/INV-2026-0120.pdf",
+  "expected": {
+    "invoice_number": "INV-2026-0120",
+    "vendor_name": "Horizon Cloud Services Inc",
+    "vendor_address": "500 Market Street, San Francisco, CA 94105, USA",
+    "customer_name": "Harbour & Finch Ltd",
+    "invoice_date": "2026-12-14",
+    "due_date": "2027-01-14",
+    "currency": "USD",
+    "po_number": "PO-2026-005",
+    "line_items": [
+      {
+        "description": "Data warehouse storage",
+        "quantity": "10",
+        "unit_price": "120.00",
+        "tax_rate": "0.00"
+      },
+      {
+        "description": "Query compute",
+        "quantity": "1",
+        "unit_price": "800.00",
+        "tax_rate": "0.00"
+      }
+    ],
+    "subtotal": "2000.00",
+    "tax_amount": "0.0000",
+    "total": "2000.0000"
+  },
+  "expected_exceptions": [],
+  "difficulty_tags": [
+    "clean",
+    "low_quality_scan"
+  ]
+}

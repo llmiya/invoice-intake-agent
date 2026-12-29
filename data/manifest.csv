@@ -1,0 +1,21 @@
+invoice_id,file,vendor_name,currency,total,po_number,expected_exceptions,difficulty_tags
+INV-2026-0101,invoices/INV-2026-0101.pdf,Northbridge Office Supplies Ltd,GBP,1260.0000,PO-2026-001,,clean
+INV-2026-0102,invoices/INV-2026-0102.pdf,Brightwell Consulting GmbH,EUR,7378.0000,PO-2026-002,,clean
+INV-2026-0103,invoices/INV-2026-0103.pdf,Maison Lumiere SAS,EUR,2520.0000,PO-2026-003,,clean
+INV-2026-0104,invoices/INV-2026-0104.pdf,Castlegate IT Services Ltd,GBP,3240.0000,PO-2026-004,,clean
+INV-2026-0105,invoices/INV-2026-0105.pdf,Horizon Cloud Services Inc,USD,2700.0000,PO-2026-005,,clean
+INV-2026-0106,invoices/INV-2026-0106.pdf,Greenline Packaging BV,EUR,543.2900,PO-2026-006,,clean
+INV-2026-0107,invoices/INV-2026-0107.pdf,Northbridge Office Supplies Ltd,GBP,453.6000,,MISSING_PO,missing_po
+INV-2026-0002,invoices/INV-2026-0002.pdf,Brightwell Consulting GmbH,EUR,3808.0000,PO-2026-002,DUPLICATE_INVOICE,duplicate_invoice
+INV-2026-0109,invoices/INV-2026-0109.pdf,Terra Ingredients Ltd,GBP,672.0000,PO-2026-010,VENDOR_NOT_IN_MASTER,unknown_vendor
+INV-2026-0110,invoices/INV-2026-0110.pdf,Northbridge Office Supplies Ltd,GBP,956.00,PO-2026-001,AMOUNT_MISMATCH,amount_mismatch
+INV-2026-0111,invoices/INV-2026-0111.pdf,Brightwell Consulting GmbH,EUR,2480.00,PO-2026-008,TAX_MISMATCH,tax_mismatch
+INV-2026-0112,invoices/INV-2026-0112.pdf,Maison Lumiere SAS,EUR,1850.00,PO-2026-003,TOTAL_MISMATCH,total_mismatch
+INV-2026-0113,invoices/INV-2026-0113.pdf,Castlegate IT Services Ltd,GBP,2400.0000,PO-2026-009,EXCEEDS_PO,exceeds_po
+INV-2026-0114,invoices/INV-2026-0114.pdf,Greenline Packaging BV,EUR,242.0000,PO-2026-999,PO_NOT_FOUND,po_not_found
+INV-2026-0115,invoices/INV-2026-0115.pdf,Northbridge Office Supplies Ltd,GBP,600.0000,PO-2026-002,PO_SUPPLIER_MISMATCH|PO_CURRENCY_MISMATCH,po_supplier_mismatch|po_currency_mismatch
+INV-2026-0116,invoices/INV-2026-0116.pdf,Brightwell Consulting GmbH,GBP,1440.0000,PO-2026-002,PO_CURRENCY_MISMATCH,po_currency_mismatch
+INV-2026-0117,invoices/INV-2026-0117.pdf,Greenline Packaging BV,EUR,129.4700,PO-2026-006,INVALID_DATE,invalid_date
+INV-2026-0118,invoices/INV-2026-0118.pdf,Northbridge Office Supplies Ltd,GBP,612.0000,PO-2026-007,,clean
+INV-2026-0119,invoices/INV-2026-0119.pdf,Castlegate IT Services Ltd,GBP,1800.0000,PO-2026-004,,clean
+INV-2026-0120,invoices/INV-2026-0120.pdf,Horizon Cloud Services Inc,USD,2000.0000,PO-2026-005,,clean|low_quality_scan

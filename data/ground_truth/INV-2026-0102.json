@@ -1,0 +1,35 @@
+{
+  "invoice_id": "INV-2026-0102",
+  "file": "invoices/INV-2026-0102.pdf",
+  "expected": {
+    "invoice_number": "INV-2026-0102",
+    "vendor_name": "Brightwell Consulting GmbH",
+    "vendor_address": "Friedrichstrasse 88, 10117 Berlin, Germany",
+    "customer_name": "Harbour & Finch Ltd",
+    "invoice_date": "2026-11-20",
+    "due_date": "2026-12-20",
+    "currency": "EUR",
+    "po_number": "PO-2026-002",
+    "line_items": [
+      {
+        "description": "AI workflow discovery workshop",
+        "quantity": "2",
+        "unit_price": "1800.00",
+        "tax_rate": "0.19"
+      },
+      {
+        "description": "Implementation support",
+        "quantity": "4",
+        "unit_price": "650.00",
+        "tax_rate": "0.19"
+      }
+    ],
+    "subtotal": "6200.00",
+    "tax_amount": "1178.0000",
+    "total": "7378.0000"
+  },
+  "expected_exceptions": [],
+  "difficulty_tags": [
+    "clean"
+  ]
+}

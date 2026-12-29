@@ -1,0 +1,35 @@
+{
+  "invoice_id": "INV-2026-0106",
+  "file": "invoices/INV-2026-0106.pdf",
+  "expected": {
+    "invoice_number": "INV-2026-0106",
+    "vendor_name": "Greenline Packaging BV",
+    "vendor_address": "Havenstraat 12, 3011 Rotterdam, Netherlands",
+    "customer_name": "Fulton & Reed Ltd",
+    "invoice_date": "2026-11-30",
+    "due_date": "2026-12-30",
+    "currency": "EUR",
+    "po_number": "PO-2026-006",
+    "line_items": [
+      {
+        "description": "Recycled shipping cartons",
+        "quantity": "500",
+        "unit_price": "0.85",
+        "tax_rate": "0.21"
+      },
+      {
+        "description": "Biodegradable packing tape",
+        "quantity": "200",
+        "unit_price": "0.12",
+        "tax_rate": "0.21"
+      }
+    ],
+    "subtotal": "449.00",
+    "tax_amount": "94.2900",
+    "total": "543.2900"
+  },
+  "expected_exceptions": [],
+  "difficulty_tags": [
+    "clean"
+  ]
+}

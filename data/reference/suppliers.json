@@ -1,0 +1,38 @@
+[
+  {
+    "vendor_id": "V-001",
+    "name": "Northbridge Office Supplies Ltd",
+    "vat_id": "GB123456789",
+    "country": "GB"
+  },
+  {
+    "vendor_id": "V-002",
+    "name": "Brightwell Consulting GmbH",
+    "vat_id": "DE987654321",
+    "country": "DE"
+  },
+  {
+    "vendor_id": "V-003",
+    "name": "Maison Lumiere SAS",
+    "vat_id": "FR12345678901",
+    "country": "FR"
+  },
+  {
+    "vendor_id": "V-004",
+    "name": "Castlegate IT Services Ltd",
+    "vat_id": "GB555444333",
+    "country": "GB"
+  },
+  {
+    "vendor_id": "V-005",
+    "name": "Horizon Cloud Services Inc",
+    "vat_id": "US-EIN-12-3456789",
+    "country": "US"
+  },
+  {
+    "vendor_id": "V-006",
+    "name": "Greenline Packaging BV",
+    "vat_id": "NL123456789B01",
+    "country": "NL"
+  }
+]

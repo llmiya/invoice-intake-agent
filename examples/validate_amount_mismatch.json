@@ -1,0 +1,27 @@
+{
+  "invoice_number": "INV-2026-0110",
+  "vendor_name": "Northbridge Office Supplies Ltd",
+  "vendor_address": "18 Copper Street, Manchester M1 2AB, United Kingdom",
+  "customer_name": "Fulton & Reed Ltd",
+  "invoice_date": "2026-12-04",
+  "due_date": "2027-01-04",
+  "currency": "GBP",
+  "po_number": "PO-2026-001",
+  "line_items": [
+    {
+      "description": "Ergonomic office chair",
+      "quantity": "2",
+      "unit_price": "180.00",
+      "tax_rate": "0.20"
+    },
+    {
+      "description": "Height-adjustable desk",
+      "quantity": "1",
+      "unit_price": "420.00",
+      "tax_rate": "0.20"
+    }
+  ],
+  "subtotal": "800.00",
+  "tax_amount": "156.00",
+  "total": "956.00"
+}

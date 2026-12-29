@@ -1,0 +1,23 @@
+[
+  {
+    "invoice_number": "INV-2026-0001",
+    "vendor_name": "Northbridge Office Supplies Ltd",
+    "invoice_date": "2026-10-01",
+    "total": "1200.00",
+    "status": "approved"
+  },
+  {
+    "invoice_number": "INV-2026-0002",
+    "vendor_name": "Brightwell Consulting GmbH",
+    "invoice_date": "2026-10-15",
+    "total": "3200.00",
+    "status": "paid"
+  },
+  {
+    "invoice_number": "INV-2026-0003",
+    "vendor_name": "Maison Lumiere SAS",
+    "invoice_date": "2026-11-02",
+    "total": "864.00",
+    "status": "exported"
+  }
+]

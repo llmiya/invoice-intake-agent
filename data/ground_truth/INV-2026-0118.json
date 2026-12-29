@@ -1,0 +1,35 @@
+{
+  "invoice_id": "INV-2026-0118",
+  "file": "invoices/INV-2026-0118.pdf",
+  "expected": {
+    "invoice_number": "INV-2026-0118",
+    "vendor_name": "Northbridge Office Supplies Ltd",
+    "vendor_address": "18 Copper Street, Manchester M1 2AB, United Kingdom",
+    "customer_name": "Northline Logistics Ltd",
+    "invoice_date": "2026-12-12",
+    "due_date": "2027-01-12",
+    "currency": "GBP",
+    "po_number": "PO-2026-007",
+    "line_items": [
+      {
+        "description": "Conference display stand",
+        "quantity": "2",
+        "unit_price": "180.00",
+        "tax_rate": "0.20"
+      },
+      {
+        "description": "Brochure printing",
+        "quantity": "100",
+        "unit_price": "1.50",
+        "tax_rate": "0.20"
+      }
+    ],
+    "subtotal": "510.00",
+    "tax_amount": "102.0000",
+    "total": "612.0000"
+  },
+  "expected_exceptions": [],
+  "difficulty_tags": [
+    "clean"
+  ]
+}

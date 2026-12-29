@@ -1,0 +1,37 @@
+{
+  "invoice_id": "INV-2026-0117",
+  "file": "invoices/INV-2026-0117.pdf",
+  "expected": {
+    "invoice_number": "INV-2026-0117",
+    "vendor_name": "Greenline Packaging BV",
+    "vendor_address": "Havenstraat 12, 3011 Rotterdam, Netherlands",
+    "customer_name": "Fulton & Reed Ltd",
+    "invoice_date": "2026-12-20",
+    "due_date": "2026-12-01",
+    "currency": "EUR",
+    "po_number": "PO-2026-006",
+    "line_items": [
+      {
+        "description": "Kraft paper bags",
+        "quantity": "300",
+        "unit_price": "0.30",
+        "tax_rate": "0.21"
+      },
+      {
+        "description": "Twine rolls",
+        "quantity": "20",
+        "unit_price": "0.85",
+        "tax_rate": "0.21"
+      }
+    ],
+    "subtotal": "107.00",
+    "tax_amount": "22.4700",
+    "total": "129.4700"
+  },
+  "expected_exceptions": [
+    "INVALID_DATE"
+  ],
+  "difficulty_tags": [
+    "invalid_date"
+  ]
+}

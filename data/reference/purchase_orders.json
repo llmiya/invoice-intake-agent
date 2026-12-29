@@ -1,0 +1,62 @@
+[
+  {
+    "po_number": "PO-2026-001",
+    "supplier_name": "Northbridge Office Supplies Ltd",
+    "currency": "GBP",
+    "authorized_amount": "5000.00"
+  },
+  {
+    "po_number": "PO-2026-002",
+    "supplier_name": "Brightwell Consulting GmbH",
+    "currency": "EUR",
+    "authorized_amount": "8000.00"
+  },
+  {
+    "po_number": "PO-2026-003",
+    "supplier_name": "Maison Lumiere SAS",
+    "currency": "EUR",
+    "authorized_amount": "3000.00"
+  },
+  {
+    "po_number": "PO-2026-004",
+    "supplier_name": "Castlegate IT Services Ltd",
+    "currency": "GBP",
+    "authorized_amount": "12000.00"
+  },
+  {
+    "po_number": "PO-2026-005",
+    "supplier_name": "Horizon Cloud Services Inc",
+    "currency": "USD",
+    "authorized_amount": "6000.00"
+  },
+  {
+    "po_number": "PO-2026-006",
+    "supplier_name": "Greenline Packaging BV",
+    "currency": "EUR",
+    "authorized_amount": "4000.00"
+  },
+  {
+    "po_number": "PO-2026-007",
+    "supplier_name": "Northbridge Office Supplies Ltd",
+    "currency": "GBP",
+    "authorized_amount": "800.00"
+  },
+  {
+    "po_number": "PO-2026-008",
+    "supplier_name": "Brightwell Consulting GmbH",
+    "currency": "EUR",
+    "authorized_amount": "2500.00"
+  },
+  {
+    "po_number": "PO-2026-009",
+    "supplier_name": "Castlegate IT Services Ltd",
+    "currency": "GBP",
+    "authorized_amount": "1800.00"
+  },
+  {
+    "po_number": "PO-2026-010",
+    "supplier_name": "Terra Ingredients Ltd",
+    "currency": "GBP",
+    "authorized_amount": "2200.00"
+  }
+]

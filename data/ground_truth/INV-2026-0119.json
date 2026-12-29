@@ -1,0 +1,35 @@
+{
+  "invoice_id": "INV-2026-0119",
+  "file": "invoices/INV-2026-0119.pdf",
+  "expected": {
+    "invoice_number": "INV-2026-0119",
+    "vendor_name": "Castlegate IT Services Ltd",
+    "vendor_address": "7 Queen Street, Edinburgh EH2 1JE, United Kingdom",
+    "customer_name": "Meridian Retail Ltd",
+    "invoice_date": "2026-12-13",
+    "due_date": "2027-01-13",
+    "currency": "GBP",
+    "po_number": "PO-2026-004",
+    "line_items": [
+      {
+        "description": "Cybersecurity review",
+        "quantity": "1",
+        "unit_price": "950.00",
+        "tax_rate": "0.20"
+      },
+      {
+        "description": "Endpoint licences",
+        "quantity": "10",
+        "unit_price": "55.00",
+        "tax_rate": "0.20"
+      }
+    ],
+    "subtotal": "1500.00",
+    "tax_amount": "300.0000",
+    "total": "1800.0000"
+  },
+  "expected_exceptions": [],
+  "difficulty_tags": [
+    "clean"
+  ]
+}

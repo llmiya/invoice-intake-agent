@@ -1,0 +1,77 @@
+from __future__ import annotations
+
+import uuid
+from pathlib import Path
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import HTMLResponse
+
+from . import __version__
+from .config import UPLOAD_DIR
+from .models import Invoice, UploadResponse, ValidationResult
+from .reference import load_processed_invoices, load_purchase_orders, load_suppliers
+from .validation import validate_invoice
+
+
+app = FastAPI(
+    title="Invoice Intake Agent",
+    description="Backend service for invoice extraction, validation, review, and export.",
+    version=__version__,
+)
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+ALLOWED_SUFFIXES = {".pdf", ".png", ".jpg", ".jpeg"}
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok", "version": __version__}
+
+
+@app.get("/", response_class=HTMLResponse)
+def home() -> str:
+    return """
+    <html>
+      <body style="font-family: Arial, sans-serif; max-width: 760px; margin: 48px auto; line-height: 1.5;">
+        <h1>Invoice Intake Agent</h1>
+        <p>Backend service for invoice extraction, validation, human review, and export.</p>
+        <p><a href="/docs">OpenAPI docs</a> · <a href="/health">Health check</a></p>
+        <p>Day 1 scaffold: upload + deterministic validation. Extraction and review UI are next.</p>
+      </body>
+    </html>
+    """
+
+
+@app.post("/api/validate", response_model=ValidationResult)
+def validate(invoice: Invoice) -> ValidationResult:
+    return validate_invoice(
+        invoice,
+        suppliers=load_suppliers(),
+        purchase_orders=load_purchase_orders(),
+        processed_invoices=load_processed_invoices(),
+    )
+
+
+@app.post("/api/invoices/upload", response_model=UploadResponse)
+async def upload_invoice(file: UploadFile = File(...)) -> UploadResponse:
+    filename = Path(file.filename or "invoice").name
+    suffix = Path(filename).suffix.lower()
+    if suffix not in ALLOWED_SUFFIXES:
+        raise HTTPException(status_code=415, detail="Only PDF, PNG, and JPEG files are supported.")
+
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File is larger than the 10 MB upload limit.")
+
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    file_id = uuid.uuid4().hex
+    destination = UPLOAD_DIR / f"{file_id}{suffix}"
+    destination.write_bytes(content)
+
+    return UploadResponse(
+        file_id=file_id,
+        filename=filename,
+        size_bytes=len(content),
+        status="uploaded",
+        message="File stored. Extraction is not enabled yet.",
+    )

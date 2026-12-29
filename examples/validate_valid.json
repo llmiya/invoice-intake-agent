@@ -1,0 +1,33 @@
+{
+  "invoice_number": "INV-2026-0101",
+  "vendor_name": "Northbridge Office Supplies Ltd",
+  "vendor_address": "18 Copper Street, Manchester M1 2AB, United Kingdom",
+  "customer_name": "Meridian Retail Ltd",
+  "invoice_date": "2026-11-18",
+  "due_date": "2026-12-18",
+  "currency": "GBP",
+  "po_number": "PO-2026-001",
+  "line_items": [
+    {
+      "description": "Ergonomic office chair",
+      "quantity": "2",
+      "unit_price": "210.00",
+      "tax_rate": "0.20"
+    },
+    {
+      "description": "Height-adjustable desk",
+      "quantity": "1",
+      "unit_price": "540.00",
+      "tax_rate": "0.20"
+    },
+    {
+      "description": "Monitor arm",
+      "quantity": "2",
+      "unit_price": "45.00",
+      "tax_rate": "0.20"
+    }
+  ],
+  "subtotal": "1050.00",
+  "tax_amount": "210.0000",
+  "total": "1260.0000"
+}

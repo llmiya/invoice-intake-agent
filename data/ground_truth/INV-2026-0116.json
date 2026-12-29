@@ -1,0 +1,37 @@
+{
+  "invoice_id": "INV-2026-0116",
+  "file": "invoices/INV-2026-0116.pdf",
+  "expected": {
+    "invoice_number": "INV-2026-0116",
+    "vendor_name": "Brightwell Consulting GmbH",
+    "vendor_address": "Friedrichstrasse 88, 10117 Berlin, Germany",
+    "customer_name": "Blue Oak Foods Ltd",
+    "invoice_date": "2026-12-10",
+    "due_date": "2027-01-10",
+    "currency": "GBP",
+    "po_number": "PO-2026-002",
+    "line_items": [
+      {
+        "description": "Data strategy advisory",
+        "quantity": "2",
+        "unit_price": "500.00",
+        "tax_rate": "0.20"
+      },
+      {
+        "description": "Follow-up review",
+        "quantity": "1",
+        "unit_price": "200.00",
+        "tax_rate": "0.20"
+      }
+    ],
+    "subtotal": "1200.00",
+    "tax_amount": "240.0000",
+    "total": "1440.0000"
+  },
+  "expected_exceptions": [
+    "PO_CURRENCY_MISMATCH"
+  ],
+  "difficulty_tags": [
+    "po_currency_mismatch"
+  ]
+}

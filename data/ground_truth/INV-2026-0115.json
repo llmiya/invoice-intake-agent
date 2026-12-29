@@ -1,0 +1,39 @@
+{
+  "invoice_id": "INV-2026-0115",
+  "file": "invoices/INV-2026-0115.pdf",
+  "expected": {
+    "invoice_number": "INV-2026-0115",
+    "vendor_name": "Northbridge Office Supplies Ltd",
+    "vendor_address": "18 Copper Street, Manchester M1 2AB, United Kingdom",
+    "customer_name": "Pinecrest Analytics Ltd",
+    "invoice_date": "2026-12-09",
+    "due_date": "2027-01-09",
+    "currency": "GBP",
+    "po_number": "PO-2026-002",
+    "line_items": [
+      {
+        "description": "Mobile pedestal cabinet",
+        "quantity": "2",
+        "unit_price": "200.00",
+        "tax_rate": "0.20"
+      },
+      {
+        "description": "Desk lamp",
+        "quantity": "1",
+        "unit_price": "100.00",
+        "tax_rate": "0.20"
+      }
+    ],
+    "subtotal": "500.00",
+    "tax_amount": "100.0000",
+    "total": "600.0000"
+  },
+  "expected_exceptions": [
+    "PO_SUPPLIER_MISMATCH",
+    "PO_CURRENCY_MISMATCH"
+  ],
+  "difficulty_tags": [
+    "po_supplier_mismatch",
+    "po_currency_mismatch"
+  ]
+}

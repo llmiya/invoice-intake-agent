@@ -1,0 +1,37 @@
+{
+  "invoice_id": "INV-2026-0111",
+  "file": "invoices/INV-2026-0111.pdf",
+  "expected": {
+    "invoice_number": "INV-2026-0111",
+    "vendor_name": "Brightwell Consulting GmbH",
+    "vendor_address": "Friedrichstrasse 88, 10117 Berlin, Germany",
+    "customer_name": "Blue Oak Foods Ltd",
+    "invoice_date": "2026-12-05",
+    "due_date": "2027-01-05",
+    "currency": "EUR",
+    "po_number": "PO-2026-008",
+    "line_items": [
+      {
+        "description": "Process automation review",
+        "quantity": "1",
+        "unit_price": "1500.00",
+        "tax_rate": "0.19"
+      },
+      {
+        "description": "Team enablement session",
+        "quantity": "2",
+        "unit_price": "300.00",
+        "tax_rate": "0.19"
+      }
+    ],
+    "subtotal": "2100.00",
+    "tax_amount": "380.00",
+    "total": "2480.00"
+  },
+  "expected_exceptions": [
+    "TAX_MISMATCH"
+  ],
+  "difficulty_tags": [
+    "tax_mismatch"
+  ]
+}

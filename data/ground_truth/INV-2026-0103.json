@@ -1,0 +1,35 @@
+{
+  "invoice_id": "INV-2026-0103",
+  "file": "invoices/INV-2026-0103.pdf",
+  "expected": {
+    "invoice_number": "INV-2026-0103",
+    "vendor_name": "Maison Lumiere SAS",
+    "vendor_address": "24 Rue de Rivoli, 75004 Paris, France",
+    "customer_name": "Pinecrest Analytics Ltd",
+    "invoice_date": "2026-11-24",
+    "due_date": "2026-12-24",
+    "currency": "EUR",
+    "po_number": "PO-2026-003",
+    "line_items": [
+      {
+        "description": "Brand strategy workshop",
+        "quantity": "1",
+        "unit_price": "1200.00",
+        "tax_rate": "0.20"
+      },
+      {
+        "description": "Campaign copywriting",
+        "quantity": "2",
+        "unit_price": "450.00",
+        "tax_rate": "0.20"
+      }
+    ],
+    "subtotal": "2100.00",
+    "tax_amount": "420.0000",
+    "total": "2520.0000"
+  },
+  "expected_exceptions": [],
+  "difficulty_tags": [
+    "clean"
+  ]
+}

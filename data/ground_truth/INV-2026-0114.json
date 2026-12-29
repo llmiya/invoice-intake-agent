@@ -1,0 +1,37 @@
+{
+  "invoice_id": "INV-2026-0114",
+  "file": "invoices/INV-2026-0114.pdf",
+  "expected": {
+    "invoice_number": "INV-2026-0114",
+    "vendor_name": "Greenline Packaging BV",
+    "vendor_address": "Havenstraat 12, 3011 Rotterdam, Netherlands",
+    "customer_name": "Harbour & Finch Ltd",
+    "invoice_date": "2026-12-08",
+    "due_date": "2027-01-08",
+    "currency": "EUR",
+    "po_number": "PO-2026-999",
+    "line_items": [
+      {
+        "description": "Compostable mailers",
+        "quantity": "400",
+        "unit_price": "0.40",
+        "tax_rate": "0.21"
+      },
+      {
+        "description": "Recycled tape",
+        "quantity": "100",
+        "unit_price": "0.40",
+        "tax_rate": "0.21"
+      }
+    ],
+    "subtotal": "200.00",
+    "tax_amount": "42.0000",
+    "total": "242.0000"
+  },
+  "expected_exceptions": [
+    "PO_NOT_FOUND"
+  ],
+  "difficulty_tags": [
+    "po_not_found"
+  ]
+}

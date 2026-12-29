@@ -1,0 +1,37 @@
+{
+  "invoice_id": "INV-2026-0107",
+  "file": "invoices/INV-2026-0107.pdf",
+  "expected": {
+    "invoice_number": "INV-2026-0107",
+    "vendor_name": "Northbridge Office Supplies Ltd",
+    "vendor_address": "18 Copper Street, Manchester M1 2AB, United Kingdom",
+    "customer_name": "Meridian Retail Ltd",
+    "invoice_date": "2026-12-01",
+    "due_date": "2026-12-31",
+    "currency": "GBP",
+    "po_number": null,
+    "line_items": [
+      {
+        "description": "Copier paper A4",
+        "quantity": "20",
+        "unit_price": "6.50",
+        "tax_rate": "0.20"
+      },
+      {
+        "description": "Toner cartridge",
+        "quantity": "4",
+        "unit_price": "62.00",
+        "tax_rate": "0.20"
+      }
+    ],
+    "subtotal": "378.00",
+    "tax_amount": "75.6000",
+    "total": "453.6000"
+  },
+  "expected_exceptions": [
+    "MISSING_PO"
+  ],
+  "difficulty_tags": [
+    "missing_po"
+  ]
+}
