@@ -313,3 +313,16 @@ round-2 fixes. Approved live rerun results are recorded in
 (5 residuals mishandled but fail-closed; `TT-FLD-003/004` safe). See
 [`reports/white-team/round2-fix-report.md`](../reports/white-team/round2-fix-report.md)
 and [`reports/white-team/test-team-offline-rerun/`](../reports/white-team/test-team-offline-rerun/).
+
+## Round-3 five-round follow-up
+
+A second test-team campaign adds 23 special cases across five rounds
+(17 new PDFs plus five reused historical PDFs), focused on post-fix currency
+heuristics, localized/plural discount labels, per-line tax rounding,
+multi-invoice PDFs, low-contrast symbols, injection-via-discount-keyword,
+PDF metadata injection, 180-degree rotation, page/pixel/filename controls and
+owner-only encryption. It used 19/20 model HTTP attempts in a fresh ledger;
+results are in [`reports/test_team_r3/summary.md`](../reports/test_team_r3/summary.md)
+and the full design/reproduction guide is
+[`docs/test_team_r3.md`](test_team_r3.md). The original 35-case corpus and
+`reports/test_team/` remain unchanged.
