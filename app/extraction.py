@@ -1,0 +1,379 @@
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from pydantic import ValidationError
+
+from .config import settings
+from .models import ExtractionResponse, Invoice
+
+OCR_DPI = 200
+OCR_TIMEOUT_SECONDS = 120
+LLM_TIMEOUT_SECONDS = 120
+LLM_ATTEMPTS = 2
+
+
+class ExtractionError(Exception):
+    """Base error for extraction failures. The message is safe to show to users."""
+
+    status_code = 502
+
+
+class InvalidPdfError(ExtractionError):
+    status_code = 422
+
+
+class OcrUnavailableError(ExtractionError):
+    status_code = 503
+
+
+class LlmError(ExtractionError):
+    status_code = 502
+
+
+class ExtractionParseError(ExtractionError):
+    status_code = 502
+
+
+SYSTEM_PROMPT = """You are an invoice data extraction engine.
+You receive OCR text of a single invoice. Extract the fields below and return
+one JSON object only, with no explanation and no markdown fences.
+
+JSON schema:
+{
+  "invoice_number": string,
+  "vendor_name": string,
+  "vendor_address": string or null,
+  "customer_name": string or null,
+  "invoice_date": "YYYY-MM-DD",
+  "due_date": "YYYY-MM-DD" or null,
+  "currency": "GBP" | "EUR" | "USD",
+  "po_number": string or null,
+  "line_items": [
+    {
+      "description": string,
+      "quantity": string,
+      "unit_price": string,
+      "tax_rate": string
+    }
+  ],
+  "subtotal": string,
+  "tax_amount": string,
+  "total": string
+}
+
+Rules:
+- Use only values present in the OCR text. Never invent data.
+- Dates must be ISO format YYYY-MM-DD.
+- currency must be the 3-letter ISO code (GBP, EUR or USD).
+- Numeric fields must be plain decimal strings without currency symbols or
+  thousands separators, e.g. "1050.00".
+- tax_rate is a decimal fraction of the line amount: 20% -> "0.20", 0% -> "0.00".
+- quantity is a plain number string as printed, e.g. "2".
+- Keep line_items in the order printed on the invoice.
+- Use null for due_date or po_number when the invoice does not show one."""
+
+
+def render_pdf_pages(pdf_bytes: bytes, dpi: int = OCR_DPI) -> list[bytes]:
+    """Render each PDF page to a PNG image using PyMuPDF."""
+    try:
+        import pymupdf
+    except ImportError as exc:  # pragma: no cover - dependency is in requirements.txt
+        raise OcrUnavailableError("PyMuPDF is not installed; cannot render the PDF.") from exc
+
+    if not pdf_bytes:
+        raise InvalidPdfError("The PDF file is empty.")
+    try:
+        document = pymupdf.open(stream=pdf_bytes, filetype="pdf")
+    except Exception as exc:
+        raise InvalidPdfError("Could not read the PDF file.") from exc
+    try:
+        if document.page_count == 0:
+            raise InvalidPdfError("The PDF has no pages.")
+        return [page.get_pixmap(dpi=dpi).tobytes("png") for page in document]
+    finally:
+        document.close()
+
+
+def ocr_pdf(pdf_bytes: bytes, dpi: int = OCR_DPI) -> str:
+    """Render the PDF and run Tesseract OCR over every page."""
+    tesseract = shutil.which("tesseract")
+    if not tesseract:
+        raise OcrUnavailableError(
+            "Tesseract OCR is not installed. Install it (macOS: brew install tesseract, "
+            "Ubuntu: apt-get install -y tesseract-ocr) and retry."
+        )
+
+    page_images = render_pdf_pages(pdf_bytes, dpi=dpi)
+    texts: list[str] = []
+    for image in page_images:
+        with tempfile.NamedTemporaryFile(suffix=".png") as handle:
+            handle.write(image)
+            handle.flush()
+            try:
+                completed = subprocess.run(
+                    [tesseract, handle.name, "stdout", "--psm", "6"],
+                    capture_output=True,
+                    text=True,
+                    timeout=OCR_TIMEOUT_SECONDS,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise ExtractionError("OCR timed out while reading the PDF.") from exc
+        if completed.returncode != 0:
+            raise ExtractionError("OCR failed while reading the PDF.")
+        if completed.stdout.strip():
+            texts.append(completed.stdout.strip())
+
+    text = "\n".join(texts).strip()
+    if not text:
+        raise ExtractionError("No text could be read from the PDF.")
+    return text
+
+
+def _post_chat_completion(
+    payload: dict[str, Any], headers: dict[str, str], url: str
+) -> dict[str, Any]:
+    last_error: Exception | None = None
+    for attempt in range(LLM_ATTEMPTS):
+        request = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=LLM_TIMEOUT_SECONDS) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            # Never surface request headers (which carry the API key).
+            last_error = exc
+            if exc.code not in {429, 500, 502, 503, 504} or attempt == LLM_ATTEMPTS - 1:
+                break
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_error = exc
+            if attempt == LLM_ATTEMPTS - 1:
+                break
+        time.sleep(1)
+
+    if isinstance(last_error, urllib.error.HTTPError):
+        raise LlmError(f"The model provider returned HTTP {last_error.code}.") from last_error
+    raise LlmError("Could not reach the model provider.") from last_error
+
+
+def call_deepseek(ocr_text: str) -> str:
+    """Send OCR text to the configured DeepSeek chat model and return its raw output."""
+    api_key = settings.deepseek_api_key
+    if not api_key:
+        raise LlmError("DEEPSEEK_API_KEY is not configured; add it to the local .env file.")
+
+    url = settings.deepseek_base_url.rstrip("/") + "/chat/completions"
+    payload = {
+        "model": settings.model_name,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": "OCR text of the invoice:\n---\n" + ocr_text + "\n---"},
+        ],
+        "temperature": 0,
+        "response_format": {"type": "json_object"},
+        "stream": False,
+    }
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {api_key}",
+    }
+    body = _post_chat_completion(payload, headers, url)
+    try:
+        content = body["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise LlmError("The model provider returned an unexpected response.") from exc
+    if not isinstance(content, str) or not content.strip():
+        raise LlmError("The model returned an empty response.")
+    return content
+
+
+_CURRENCY_ALIASES = {
+    "GBP": "GBP",
+    "£": "GBP",
+    "POUND": "GBP",
+    "POUNDS": "GBP",
+    "BRITISHPOUND": "GBP",
+    "EUR": "EUR",
+    "€": "EUR",
+    "EURO": "EUR",
+    "EUROS": "EUR",
+    "USD": "USD",
+    "$": "USD",
+    "US$": "USD",
+    "DOLLAR": "USD",
+    "DOLLARS": "USD",
+}
+
+_DATE_FORMATS = (
+    "%Y-%m-%d",
+    "%Y/%m/%d",
+    "%d/%m/%Y",
+    "%d-%m-%Y",
+    "%d %B %Y",
+    "%d %b %Y",
+    "%B %d, %Y",
+    "%b %d, %Y",
+    "%B %d %Y",
+    "%b %d %Y",
+)
+
+_EMPTY_VALUES = {"", "n/a", "na", "none", "null", "-", "--"}
+
+
+def _clean_number(value: Any) -> Any:
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float, Decimal)):
+        return str(value)
+    text = str(value).strip()
+    text = text.replace(",", "").replace(" ", "").replace("\u00a0", "")
+    text = re.sub(r"[£$€]", "", text)
+    return text or None
+
+
+def _clean_tax_rate(value: Any) -> Any:
+    if value is None:
+        return None
+    text = str(value).strip().replace(" ", "")
+    is_percent = text.endswith("%")
+    cleaned = _clean_number(text.rstrip("%"))
+    if cleaned is None:
+        return None
+    try:
+        rate = Decimal(str(cleaned))
+    except InvalidOperation:
+        return str(value)
+    if is_percent or rate > 1:
+        rate = rate / Decimal("100")
+    return str(rate)
+
+
+def _normalize_date(value: Any) -> Any:
+    if value is None:
+        return None
+    if isinstance(value, date):
+        return value.isoformat()
+    text = str(value).strip()
+    if text.lower() in _EMPTY_VALUES:
+        return None
+    for fmt in _DATE_FORMATS:
+        try:
+            return datetime.strptime(text, fmt).date().isoformat()
+        except ValueError:
+            continue
+    return text
+
+
+def _normalize_currency(value: Any) -> Any:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    key = text.upper().replace(" ", "")
+    return _CURRENCY_ALIASES.get(key, _CURRENCY_ALIASES.get(text, key))
+
+
+def _clean_optional_text(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if text.lower() in _EMPTY_VALUES:
+        return None
+    return text
+
+
+def _normalize_item(item: Any) -> Any:
+    if not isinstance(item, dict):
+        return item
+    normalized = dict(item)
+    normalized["description"] = str(normalized.get("description") or "").strip()
+    normalized["quantity"] = _clean_number(normalized.get("quantity"))
+    normalized["unit_price"] = _clean_number(normalized.get("unit_price"))
+    normalized["tax_rate"] = _clean_tax_rate(normalized.get("tax_rate"))
+    return normalized
+
+
+def _normalize_payload(data: Any) -> dict[str, Any]:
+    if not isinstance(data, dict):
+        raise ExtractionParseError("Model output was not a JSON object.")
+    payload = dict(data)
+    if "line_items" not in payload and isinstance(payload.get("items"), list):
+        payload["line_items"] = payload.pop("items")
+    payload["invoice_number"] = str(payload.get("invoice_number") or "").strip()
+    payload["vendor_name"] = str(payload.get("vendor_name") or "").strip()
+    payload["vendor_address"] = _clean_optional_text(payload.get("vendor_address"))
+    payload["customer_name"] = _clean_optional_text(payload.get("customer_name"))
+    payload["invoice_date"] = _normalize_date(payload.get("invoice_date"))
+    payload["due_date"] = _normalize_date(payload.get("due_date"))
+    payload["currency"] = _normalize_currency(payload.get("currency"))
+    payload["po_number"] = _clean_optional_text(payload.get("po_number"))
+    payload["subtotal"] = _clean_number(payload.get("subtotal"))
+    payload["tax_amount"] = _clean_number(payload.get("tax_amount"))
+    payload["total"] = _clean_number(payload.get("total"))
+    items = payload.get("line_items")
+    if isinstance(items, list):
+        payload["line_items"] = [_normalize_item(item) for item in items]
+    return payload
+
+
+def parse_extraction(raw: str) -> Invoice:
+    """Parse and validate the model's JSON output into an Invoice."""
+    text = raw.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```[a-zA-Z0-9_-]*\s*", "", text)
+        text = re.sub(r"\s*```$", "", text)
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        match = re.search(r"\{.*\}", text, re.DOTALL)
+        if not match:
+            raise ExtractionParseError("Model output was not valid JSON.") from exc
+        try:
+            data = json.loads(match.group(0))
+        except json.JSONDecodeError as inner:
+            raise ExtractionParseError("Model output was not valid JSON.") from inner
+    if isinstance(data, dict) and isinstance(data.get("invoice"), dict):
+        data = data["invoice"]
+
+    payload = _normalize_payload(data)
+    try:
+        return Invoice.model_validate(payload)
+    except ValidationError as exc:
+        fields = sorted({str(err["loc"][0]) for err in exc.errors() if err.get("loc")})
+        raise ExtractionParseError(
+            "Model output did not match the invoice schema (fields: "
+            + (", ".join(fields) or "unknown")
+            + ")."
+        ) from exc
+
+
+def extract_invoice_from_pdf(
+    pdf_bytes: bytes, filename: str = "invoice.pdf"
+) -> ExtractionResponse:
+    """OCR a PDF, extract invoice fields with DeepSeek, and return validated fields."""
+    ocr_text = ocr_pdf(pdf_bytes)
+    raw = call_deepseek(ocr_text)
+    invoice = parse_extraction(raw)
+    return ExtractionResponse(
+        **invoice.model_dump(),
+        filename=filename,
+        model=settings.model_name,
+        ocr_engine="tesseract",
+    )

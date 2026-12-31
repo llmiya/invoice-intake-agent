@@ -97,3 +97,11 @@ class UploadResponse(BaseModel):
     size_bytes: int
     status: Literal["uploaded"]
     message: str
+
+
+class ExtractionResponse(Invoice):
+    """Extracted invoice fields plus metadata about how they were produced."""
+
+    filename: str
+    model: str
+    ocr_engine: str = "tesseract"

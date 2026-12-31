@@ -5,10 +5,12 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse
+from starlette.concurrency import run_in_threadpool
 
 from . import __version__
 from .config import UPLOAD_DIR
-from .models import Invoice, UploadResponse, ValidationResult
+from .extraction import ExtractionError, extract_invoice_from_pdf
+from .models import ExtractionResponse, Invoice, UploadResponse, ValidationResult
 from .reference import load_processed_invoices, load_purchase_orders, load_suppliers
 from .validation import validate_invoice
 
@@ -36,7 +38,7 @@ def home() -> str:
         <h1>Invoice Intake Agent</h1>
         <p>Backend service for invoice extraction, validation, human review, and export.</p>
         <p><a href="/docs">OpenAPI docs</a> · <a href="/health">Health check</a></p>
-        <p>Day 1 scaffold: upload + deterministic validation. Extraction and review UI are next.</p>
+        <p>Current: upload, PDF field extraction (OCR + DeepSeek), and deterministic validation.</p>
       </body>
     </html>
     """
@@ -73,5 +75,24 @@ async def upload_invoice(file: UploadFile = File(...)) -> UploadResponse:
         filename=filename,
         size_bytes=len(content),
         status="uploaded",
-        message="File stored. Extraction is not enabled yet.",
+        message="File stored. POST the file to /api/invoices/extract to extract fields.",
     )
+
+
+@app.post("/api/invoices/extract", response_model=ExtractionResponse)
+async def extract_invoice(file: UploadFile = File(...)) -> ExtractionResponse:
+    filename = Path(file.filename or "invoice.pdf").name
+    suffix = Path(filename).suffix.lower()
+    if suffix != ".pdf":
+        raise HTTPException(status_code=415, detail="Only PDF files are supported for extraction.")
+
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File is larger than the 10 MB upload limit.")
+    if not content:
+        raise HTTPException(status_code=422, detail="The uploaded file is empty.")
+
+    try:
+        return await run_in_threadpool(extract_invoice_from_pdf, content, filename)
+    except ExtractionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

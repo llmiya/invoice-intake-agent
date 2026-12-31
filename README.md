@@ -2,10 +2,14 @@
 
 A production-minded AI agent for the messy middle of accounts payable: **extract invoice data, validate it against finance rules, route exceptions to a human, and leave an audit trail**.
 
-This repository is the Day 1 foundation of a portfolio project for UK/EU operations and finance teams. It is intentionally synthetic-data-only at this stage.
+This repository is the Day 3 milestone of a portfolio project for UK/EU operations and finance teams. It is intentionally synthetic-data-only at this stage.
 
 ## What works today
 
+- **PDF field extraction** (`POST /api/invoices/extract`): upload a PDF invoice and get back the invoice number, vendor, dates, currency, PO number, line items, subtotal, tax and total.
+  - Pipeline: PDF → page image (PyMuPDF, 200 dpi) → OCR (Tesseract, `--psm 6`) → field extraction with DeepSeek (`deepseek-chat`, JSON mode, temperature 0) → normalized and validated with Pydantic.
+  - Handles `GBP`, `EUR`, `USD`; normalizes dates to `YYYY-MM-DD`, tax rates to decimal fractions, and strips currency symbols/thousands separators from numbers.
+- **Batch extraction** (`scripts/run_extraction.py`): runs all 20 synthetic invoice PDFs and writes `reports/day03_extraction.json` (20 records; 20 succeeded on 2026-12-31).
 - FastAPI service with upload and validation endpoints
 - Deterministic invoice validation:
   - vendor master check
@@ -16,7 +20,7 @@ This repository is the Day 1 foundation of a portfolio project for UK/EU operati
 - **20 synthetic invoice PDFs** across 3 layouts and 3 currencies
 - **20 ground-truth JSON files** with expected fields and expected exception codes
 - Supplier master, purchase orders, and processed-invoice ledger
-- **15 passing tests** (validation + API)
+- **24 passing tests** (validation + API + extraction; extraction tests mock OCR/model calls and never need a real API key)
 - **20/20 invoice labels match the validation engine**
 
 ## Architecture
@@ -25,17 +29,18 @@ This repository is the Day 1 foundation of a portfolio project for UK/EU operati
 flowchart LR
     U[Browser / API client] --> F[FastAPI]
     F --> S[(Upload storage)]
-    F --> X[Extraction service<br/>Day 2]
+    F --> O[OCR<br/>PyMuPDF + Tesseract]
+    O --> X[Extraction<br/>DeepSeek JSON mode]
     X --> V[Validation engine]
-    V --> R[Human review queue<br/>Day 3]
-    R --> E[Export / ERP adapter<br/>Day 4]
-    V --> A[(Audit log)]
+    V --> R[Human review queue<br/>Day 5]
+    R --> E[Export / ERP adapter<br/>Day 6]
+    V --> A[(Audit log<br/>Day 6+)]
     V --> REF[(Supplier master<br/>Purchase orders<br/>Processed invoices)]
 ```
 
 Source / feedback loop:
 
-- **Extraction** turns a PDF/image into the structured `Invoice` model.
+- **Extraction** turns a PDF into the structured `Invoice` model via OCR + DeepSeek.
 - **Validation** is deterministic and testable. It never trusts the model for arithmetic, duplicate checks, or PO matching.
 - **Review** is where low-confidence or blocked invoices go.
 - **Export** produces a CSV or mock accounting-system payload.
@@ -43,21 +48,28 @@ Source / feedback loop:
 
 ## Quickstart
 
-Requirements: Python 3.11+.
+Requirements: Python 3.11+, [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) (for live extraction), and a DeepSeek API key.
 
 ```bash
+# 1. Python environment
 uv venv --python python3 .venv
-source .venv/bin/activate
-uv pip install -r requirements-dev.txt
+uv pip install --python .venv/bin/python -r requirements-dev.txt
 
-# regenerate the synthetic dataset (Pillow is in requirements-dev.txt)
-python scripts/generate_invoices.py
+# 2. OCR engine (needed for live extraction; unit tests mock it)
+# macOS:
+brew install tesseract
+# Ubuntu/Debian:
+# sudo apt-get update && sudo apt-get install -y tesseract-ocr
 
-# run tests
-pytest -q
+# 3. Local configuration (git-ignored — never commit .env)
+cp .env.example .env
+# edit .env and set DEEPSEEK_API_KEY=...
 
-# start the API
-uvicorn app.main:app --reload
+# 4. Run the tests (no network / no API key needed)
+.venv/bin/python -m pytest -q
+
+# 5. Start the API
+.venv/bin/uvicorn app.main:app --reload
 ```
 
 Open:
@@ -66,7 +78,52 @@ Open:
 - http://127.0.0.1:8000/docs
 - http://127.0.0.1:8000/health
 
-### API examples
+### Extract invoice fields from a PDF
+
+With the API running, in a second terminal:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/invoices/extract \
+  -F 'file=@data/invoices/INV-2026-0101.pdf'
+```
+
+Abridged response (2026-12-31, `deepseek-chat`):
+
+```json
+{
+  "invoice_number": "INV-2026-0101",
+  "vendor_name": "Northbridge Office Supplies Ltd",
+  "invoice_date": "2026-11-18",
+  "due_date": "2026-12-18",
+  "currency": "GBP",
+  "po_number": "PO-2026-001",
+  "line_items": [
+    {"description": "Ergonomic office chair", "quantity": "2", "unit_price": "210.00", "tax_rate": "0.20"}
+  ],
+  "subtotal": "1050.00",
+  "tax_amount": "210.00",
+  "total": "1260.00",
+  "filename": "INV-2026-0101.pdf",
+  "model": "deepseek-chat",
+  "ocr_engine": "tesseract"
+}
+```
+
+Notes:
+
+- Only `.pdf` uploads are accepted by this endpoint (`415` otherwise); files over 10 MB are rejected (`413`).
+- An unreadable PDF returns `422`; missing Tesseract returns `503`; model-provider or model-output failures return `502`.
+- `.env` is loaded automatically from the project root (`python-dotenv`). The API key is never logged or returned.
+
+### Batch extraction over the synthetic dataset
+
+```bash
+.venv/bin/python scripts/run_extraction.py
+```
+
+Writes `reports/day03_extraction.json`: 20 records, one per PDF, with `invoice_id`, `file`, `status`, `model`, `extracted` fields, and `elapsed_seconds`. Exit code is non-zero if any invoice fails.
+
+### Validation and upload examples
 
 Validate a structured invoice:
 
@@ -84,24 +141,23 @@ curl -X POST http://127.0.0.1:8000/api/validate \
   -d @examples/validate_amount_mismatch.json
 ```
 
-Upload a PDF:
+Upload a PDF (stores the file only):
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/invoices/upload \
   -F 'file=@data/invoices/INV-2026-0101.pdf'
 ```
 
-Upload stores the file for extraction. Extraction is intentionally a Day 2 task; the response says so.
-
 ## Repository layout
 
 ```text
 app/
-  main.py          FastAPI routes
+  main.py          FastAPI routes (health, validate, upload, extract)
+  extraction.py    PDF render + OCR + DeepSeek call + output normalization
   models.py        Pydantic/domain models
   reference.py     loads master data and ledgers
   validation.py    deterministic finance rules
-  config.py        environment-backed settings
+  config.py        environment-backed settings (.env loaded)
 data/
   invoices/        20 synthetic PDFs
   previews/        PNG previews for review
@@ -116,12 +172,18 @@ docs/
 leads/
   target_accounts.csv  20 initial UK/EU agencies and invoice-AI product companies
   README.md        how to work the list and where to find more
+reports/
+  day03_curl.txt           live curl output for INV-2026-0101
+  day03_extraction.json    batch extraction results (20 records)
+  day03_pytest.txt         full pytest output
 scripts/
   generate_invoices.py deterministic synthetic dataset generator
   check_dataset.py     checks all labels against the validation engine
+  run_extraction.py    batch extraction over data/invoices/*.pdf
 tests/
   test_validation.py   rule-level tests
   test_api.py          FastAPI endpoint tests
+  test_extraction.py   extraction parsing, normalization and endpoint tests
 ```
 
 ## Dataset
@@ -150,38 +212,42 @@ The dataset is synthetic and deterministic. It contains:
 
 See [data/manifest.csv](data/manifest.csv) for the full index. The expected exception mix is in the ground-truth files.
 
-## Evaluation design
+## Evaluation
 
-Current evaluation stage: **deterministic validation and API correctness**.
-
-Current results:
+Current results (2026-12-31, development set of 20 synthetic invoices):
 
 | Check | Result |
 |---|---:|
-| Unit/API tests | 15 passed |
+| Unit/API tests | 24 passed |
 | Invoice labels checked against validation | 20 / 20 PASS |
+| PDFs extracted into valid structured output | 20 / 20 |
+| Quick comparison vs ground truth (header/numeric fields) | matched on all 20 invoices |
+| Line-item rows compared vs ground truth | 40 / 40 matched |
 | Dataset size | 20 invoices |
 | Currencies | GBP, EUR, USD |
 | Layouts | 3 |
 
-Extraction accuracy is **not yet measured**; that is the Day 2 step. Do not claim extraction accuracy until it has been measured on the ground-truth fields.
+The comparison above was an ad-hoc sanity check after the batch run; the reproducible field-level evaluation script and report (`reports/day04_accuracy.md`, `reports/day04_failures.json`) are the next (Day 4) step. These numbers come from a synthetic development set and are **not** a claim of production accuracy on real client invoices.
 
 See [docs/eval.md](docs/eval.md) for the planned metrics and the exact extraction labels.
 
 ## Roadmap
 
-- **Day 2:** PDF/image extraction with structured outputs, retry/fallback, and field-level eval
-- **Day 3:** human-review UI, confidence thresholds, approval flow
-- **Day 4:** export/CSV adapter, audit log, deployment
-- **Day 5:** hardening, tests, demo video, case study
+- **Day 3 (done):** PDF field extraction with DeepSeek, batch run over 20 invoices, API tests, README
+- **Day 4:** field-level evaluation report against ground truth, prompt/parser fixes from failures
+- **Day 5:** human-review queue UI, confidence thresholds
+- **Day 6:** approval flow, audit log, CSV export
+- **Day 7–9:** Docker Compose + PostgreSQL + Redis/worker on Alibaba Cloud, GitHub Actions deploy, Caddy HTTPS, backups/logging
+- **Day 10:** English demo video, architecture doc, case study
 
 ## Security and data boundary
 
 - Only synthetic data is committed.
-- Do not commit API keys; see `.env.example`.
+- Do not commit `.env` or API keys; `.env` is git-ignored, see `.env.example`.
+- Workflow logs and reports never print secrets or API keys.
 - Do not use real client invoices in a public demo.
 - A real client engagement needs a data-processing/confidentiality agreement before handling live financial documents.
 
 ## Status
 
-**Day 1 complete:** scaffold, validation engine, synthetic dataset, tests, positioning docs and first target list. Extraction and review UI are next.
+**Day 3 complete:** PDF extraction endpoint (OCR + DeepSeek), batch extraction over 20 synthetic invoices, extraction tests, updated README, CI green. Next: Day 4 field-level evaluation report.
