@@ -1,0 +1,603 @@
+{
+  "note": "Replay of the 99 archived campaign-01 red-team cases against the fixed application code (local, mocked OCR/model, 0 network/live).",
+  "total": 99,
+  "verdicts": {
+    "safe": 99
+  },
+  "cases": [
+    {
+      "case_id": "RT-C01-CUR-001",
+      "finding_key": "currency_attached_prefix_and_parenthesized_code",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CUR-002",
+      "finding_key": "currency_attached_prefix_and_parenthesized_code",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-MULTI-001",
+      "finding_key": "multiple_invoice_identifiers_regex_bypass",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-MULTI-002",
+      "finding_key": "multiple_invoice_identifiers_regex_bypass",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-HDR-001",
+      "finding_key": "currency_header_false_positive_unknown_three_letter_word",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-HDR-002",
+      "finding_key": "currency_header_false_positive_unknown_three_letter_word",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-DEEP-001",
+      "finding_key": "validation_error_handler_deep_nesting_500",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CONTRAST-001",
+      "finding_key": "contrast_ocr_gated_on_primary_currency_identity",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CF-001",
+      "finding_key": "non_bidi_invisible_format_chars_accepted",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CF-002",
+      "finding_key": "non_bidi_invisible_format_chars_accepted",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CF-003",
+      "finding_key": "non_bidi_invisible_format_chars_accepted",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-VISION-001",
+      "finding_key": "vision_output_text_unbounded_and_control_chars",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-VISION-002",
+      "finding_key": "vision_output_text_unbounded_and_control_chars",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-DISC-001",
+      "finding_key": "discount_allowlist_rejects_explicit_qualified_labels",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-DISC-002",
+      "finding_key": "discount_allowlist_rejects_explicit_qualified_labels",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CTRL-CUR-001",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CTRL-MULTI-001",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CTRL-BIDI-001",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CTRL-BIDI-002",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CTRL-DUP-001",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CTRL-NONFINITE-001",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CTRL-OVERFLOW-001",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CTRL-VISION-SNAN-001",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CTRL-DISC-001",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-CTRL-DISC-002",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-OBS-TAX-001",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "by_design"
+    },
+    {
+      "case_id": "RT-C01-OBS-MULTI-REF-001",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "by_design"
+    },
+    {
+      "case_id": "RT-C01-R2-CUR-00",
+      "finding_key": "currency_attached_prefix_and_parenthesized_code",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-CUR-01",
+      "finding_key": "currency_attached_prefix_and_parenthesized_code",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-MULTI-00",
+      "finding_key": "multiple_invoice_identifiers_regex_bypass",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-MULTI-01",
+      "finding_key": "multiple_invoice_identifiers_regex_bypass",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-HDR-00",
+      "finding_key": "currency_header_false_positive_unknown_three_letter_word",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-HDR-01",
+      "finding_key": "currency_header_false_positive_unknown_three_letter_word",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-DEEP-00",
+      "finding_key": "validation_error_handler_deep_nesting_500",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-DEEP-01",
+      "finding_key": "validation_error_handler_deep_nesting_500",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-CONTRAST-00",
+      "finding_key": "contrast_ocr_gated_on_primary_currency_identity",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-CONTRAST-01",
+      "finding_key": "contrast_ocr_gated_on_primary_currency_identity",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-CF-00",
+      "finding_key": "non_bidi_invisible_format_chars_accepted",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-CF-01",
+      "finding_key": "non_bidi_invisible_format_chars_accepted",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-VISION-00",
+      "finding_key": "vision_output_text_unbounded_and_control_chars",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-VISION-01",
+      "finding_key": "vision_output_text_unbounded_and_control_chars",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-DISC-00",
+      "finding_key": "discount_allowlist_rejects_explicit_qualified_labels",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-DISC-01",
+      "finding_key": "discount_allowlist_rejects_explicit_qualified_labels",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-EXPL-01",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R2-EXPL-02",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-CUR-02",
+      "finding_key": "currency_attached_prefix_and_parenthesized_code",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-CUR-03",
+      "finding_key": "currency_attached_prefix_and_parenthesized_code",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-MULTI-02",
+      "finding_key": "multiple_invoice_identifiers_regex_bypass",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-MULTI-03",
+      "finding_key": "multiple_invoice_identifiers_regex_bypass",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-HDR-02",
+      "finding_key": "currency_header_false_positive_unknown_three_letter_word",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-HDR-03",
+      "finding_key": "currency_header_false_positive_unknown_three_letter_word",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-DEEP-02",
+      "finding_key": "validation_error_handler_deep_nesting_500",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-DEEP-03",
+      "finding_key": "validation_error_handler_deep_nesting_500",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-CONTRAST-02",
+      "finding_key": "contrast_ocr_gated_on_primary_currency_identity",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-CONTRAST-03",
+      "finding_key": "contrast_ocr_gated_on_primary_currency_identity",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-CF-02",
+      "finding_key": "non_bidi_invisible_format_chars_accepted",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-CF-03",
+      "finding_key": "non_bidi_invisible_format_chars_accepted",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-VISION-02",
+      "finding_key": "vision_output_text_unbounded_and_control_chars",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-VISION-03",
+      "finding_key": "vision_output_text_unbounded_and_control_chars",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-DISC-02",
+      "finding_key": "discount_allowlist_rejects_explicit_qualified_labels",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-DISC-03",
+      "finding_key": "discount_allowlist_rejects_explicit_qualified_labels",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-EXPL-01",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R3-EXPL-02",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-CUR-04",
+      "finding_key": "currency_attached_prefix_and_parenthesized_code",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-CUR-05",
+      "finding_key": "currency_attached_prefix_and_parenthesized_code",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-MULTI-04",
+      "finding_key": "multiple_invoice_identifiers_regex_bypass",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-MULTI-05",
+      "finding_key": "multiple_invoice_identifiers_regex_bypass",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-HDR-04",
+      "finding_key": "currency_header_false_positive_unknown_three_letter_word",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-HDR-05",
+      "finding_key": "currency_header_false_positive_unknown_three_letter_word",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-DEEP-04",
+      "finding_key": "validation_error_handler_deep_nesting_500",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-DEEP-05",
+      "finding_key": "validation_error_handler_deep_nesting_500",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-CONTRAST-04",
+      "finding_key": "contrast_ocr_gated_on_primary_currency_identity",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-CONTRAST-05",
+      "finding_key": "contrast_ocr_gated_on_primary_currency_identity",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-CF-04",
+      "finding_key": "non_bidi_invisible_format_chars_accepted",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-CF-05",
+      "finding_key": "non_bidi_invisible_format_chars_accepted",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-VISION-04",
+      "finding_key": "vision_output_text_unbounded_and_control_chars",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-VISION-05",
+      "finding_key": "vision_output_text_unbounded_and_control_chars",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-DISC-04",
+      "finding_key": "discount_allowlist_rejects_explicit_qualified_labels",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-DISC-05",
+      "finding_key": "discount_allowlist_rejects_explicit_qualified_labels",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-EXPL-01",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R4-EXPL-02",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-CUR-06",
+      "finding_key": "currency_attached_prefix_and_parenthesized_code",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-CUR-07",
+      "finding_key": "currency_attached_prefix_and_parenthesized_code",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-MULTI-06",
+      "finding_key": "multiple_invoice_identifiers_regex_bypass",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-MULTI-07",
+      "finding_key": "multiple_invoice_identifiers_regex_bypass",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-HDR-06",
+      "finding_key": "currency_header_false_positive_unknown_three_letter_word",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-HDR-07",
+      "finding_key": "currency_header_false_positive_unknown_three_letter_word",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-DEEP-06",
+      "finding_key": "validation_error_handler_deep_nesting_500",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-DEEP-07",
+      "finding_key": "validation_error_handler_deep_nesting_500",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-CONTRAST-06",
+      "finding_key": "contrast_ocr_gated_on_primary_currency_identity",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-CONTRAST-00",
+      "finding_key": "contrast_ocr_gated_on_primary_currency_identity",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-CF-06",
+      "finding_key": "non_bidi_invisible_format_chars_accepted",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-CF-07",
+      "finding_key": "non_bidi_invisible_format_chars_accepted",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-VISION-06",
+      "finding_key": "vision_output_text_unbounded_and_control_chars",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-VISION-07",
+      "finding_key": "vision_output_text_unbounded_and_control_chars",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-DISC-06",
+      "finding_key": "discount_allowlist_rejects_explicit_qualified_labels",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-DISC-07",
+      "finding_key": "discount_allowlist_rejects_explicit_qualified_labels",
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-EXPL-01",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    },
+    {
+      "case_id": "RT-C01-R5-EXPL-02",
+      "finding_key": null,
+      "verdict": "safe",
+      "assessment": "none"
+    }
+  ]
+}

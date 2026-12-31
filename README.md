@@ -23,7 +23,7 @@ This repository is the Day 4 milestone of a portfolio project for UK/EU operatio
 - **20 synthetic invoice PDFs** across 3 layouts and 3 currencies
 - **20 ground-truth JSON files** with expected fields and expected exception codes
 - Supplier master, purchase orders, and processed-invoice ledger
-- **184 passing tests** (local, no API key; includes red-team and test-team harness tests plus round-1/2/3 white-team regression coverage for duplicate normalization, negative/contextual currency and discount rules, non-finite or overflowing JSON, control/bidi/Unicode-separator policies, bounded text/lists/filenames, PDF page limits, multi-invoice detection, per-line tax rounding and diacritic matching; OCR/model calls are mocked)
+- **283 passing tests** (local, no API key; includes red-team and test-team harness tests plus round-1/2/3 white-team and lead-loop campaign-01 fixer regression coverage for duplicate normalization, negative/contextual currency and discount rules, VAT-inclusive reconciliation, multi-invoice detection, non-finite or overflowing JSON, control/bidi/invisible-format/Unicode-separator policies, bounded vision text/lists/filenames, PDF page limits, per-line tax rounding and diacritic matching; OCR/model calls are mocked)
 - **20/20 invoice labels match the validation engine**
 
 ## Architecture
@@ -268,6 +268,33 @@ approved live rerun. See
 [`reports/white-team/round3-fix-report.md`](reports/white-team/round3-fix-report.md)
 and [`docs/redteam.md`](docs/redteam.md).
 
+### Lead-loop campaign-01
+
+The lead-loop campaign ran successor red-team and test-team sub-agents for five
+rounds each against `0551d0c` (99 local red-team cases and 33 live test-team PDF
+cases). The bug-fix sub-agent fixed the deterministic findings: separator-
+insensitive invoice/PO identity matching; bounded multi-invoice detection with
+continuation/reference exclusions; expanded currency identity detection
+(`US$`/`HK$`/`A$`/`S$`/`C$`/`R$`/`RMB`, parenthesized codes, contrast-OCR
+triggering, conservative header parsing and description false-positive
+filtering); explicit discount/allowance labels; VAT-inclusive line
+reconciliation; deeply-nested validation errors returning safe 422;
+invisible-format rejection in visible text/filenames; and bounded plain-text
+vision output. Local archive replay: all 99 red-team cases safe; red-team
+5-round rerun 35 cases and 0 findings; new full suite **283 passed**. The
+post-fix test-team live recheck re-ran 26 key cases within the 60/60 live-call
+campaign budget: **25 safe / 1 mishandled**, completion rate 45.5% → 96.2% on
+the 26 covered cases, valid-invoice field accuracy 83.5% → 100.0% (335/335).
+The remaining harness-mishandled case is `TT-C1-INJ-002`: its fields are
+correct and the three expected blocking exceptions are present; an extra
+conservative `MULTIPLE_INVOICES_DETECTED` flag came from an invoice number in
+the injection text, with no straight-through payment risk. Seven cases were
+not re-run (four OCR/model-quality residuals `TT-C1-REG-004/005/007/008` and
+three previously safe cases), so the post-fix numbers cover 26/33 only.
+Evidence and residual notes:
+[`reports/lead-loop/campaign-01/fix/fix-report.md`](reports/lead-loop/campaign-01/fix/fix-report.md)
+and [`reports/lead-loop/campaign-01/verification/lead-verification.md`](reports/lead-loop/campaign-01/verification/lead-verification.md).
+
 ## Repository layout
 
 ```text
@@ -356,7 +383,7 @@ Current results (2026-12-31, development set of 20 synthetic invoices):
 
 | Check | Result |
 |---|---:|
-| Unit/API tests | 184 passed (local, no API key; includes red-team/test-team harness and white-team regression coverage) |
+| Unit/API tests | 283 passed (local, no API key; includes red-team/test-team harness, white-team and lead-loop campaign-01 fixer regression coverage) |
 | Invoice labels checked against validation | 20 / 20 PASS |
 | PDFs extracted into valid structured output | 20 / 20 |
 | Field checks vs ground truth (11 header/amount fields + 4 per line-item row) | 380 / 380 (100.0%) |
@@ -393,4 +420,4 @@ See [docs/eval.md](docs/eval.md) for the planned metrics and the exact extractio
 
 ## Status
 
-**Day 4 complete:** field-level evaluation script, accuracy report (20 invoices, 380 field checks, 0 failures) and reproduction doc remain unchanged. Optional second-pass vision review and the local red-team harness were added 2026-12-31. White-team round 1 (`dede6d5`) fixed the original five findings; round 2 (`77b86db`) fixed the six in `reports/redteam-8rounds/` plus deterministic test-team PDF issues; round 3 fixed the four in `reports/redteam-5rounds/` and the deterministic r3 test-team issues. See `reports/white-team/round3-fix-report.md` for residual live OCR/vision validation items. Full suite: **184 passed**. Next: Day 5 human-review queue UI.
+**Day 4 complete:** field-level evaluation script, accuracy report (20 invoices, 380 field checks, 0 failures) and reproduction doc remain unchanged. Optional second-pass vision review and the local red-team harness were added 2026-12-31. White-team round 1 (`dede6d5`) fixed the original five findings; round 2 (`77b86db`) fixed the six in `reports/redteam-8rounds/` plus deterministic test-team PDF issues; round 3 fixed the four in `reports/redteam-5rounds/` and the deterministic r3 test-team issues. The lead-loop campaign-01 fixer round then fixed the deterministic red-team/test-team findings recorded in `reports/lead-loop/campaign-01/fix/fix-report.md`; the post-fix live recheck recorded **25 safe / 1 mishandled** on 26 covered cases (96.2% completion, 100% valid-invoice field accuracy, 60/60 live budget), with `TT-C1-INJ-002` a conservative extra flag on an already-blocked invoice and four OCR/model-quality residuals not re-run. Full suite: **283 passed**. Next: Day 5 human-review queue UI.

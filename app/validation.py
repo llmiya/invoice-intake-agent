@@ -115,7 +115,12 @@ def _norm_identifier(value: str | None) -> str:
     text = _fold_digits(text).translate(_DASH_TRANSLATION).translate(
         _CONFUSABLE_TRANSLATION
     )
-    return "".join(text.split()).casefold()
+    # Separators are presentation, not identity: "INV-2026-0001",
+    # "INV 2026 0001" and "INV/2026/0001" all compare as inv20260001.
+    # Alphanumerics are preserved (including 0/O and 1/I distinctions).
+    return "".join(
+        char for char in text.casefold() if char.isalnum()
+    )
 
 
 def _differs_beyond_tolerance(expected: Decimal, actual: Decimal) -> bool:
@@ -125,48 +130,42 @@ def _differs_beyond_tolerance(expected: Decimal, actual: Decimal) -> bool:
         return True
 
 
-def _line_sum(
-    invoice: Invoice, *, include_tax: bool
-) -> Decimal | None:
+def _line_amounts(invoice: Invoice) -> dict[str, Decimal] | None:
+    """Calculate exclusive-tax and tax-inclusive interpretations of line items.
+
+    Most invoices print ex-tax unit prices, but UK/EU invoices can print
+    VAT-inclusive unit prices/row amounts with an ex-VAT subtotal. Both
+    reconciliations are computed here so the validator can accept an invoice
+    that reconciles consistently under either printed convention.
+    """
     try:
-        if include_tax:
-            return sum(
-                (
-                    item.quantity * item.unit_price * item.tax_rate
-                    for item in invoice.line_items
-                ),
-                start=Decimal("0"),
+        exclusive_subtotal = Decimal("0")
+        exclusive_tax = Decimal("0")
+        exclusive_tax_per_line = Decimal("0")
+        inclusive_subtotal = Decimal("0")
+        inclusive_tax = Decimal("0")
+        one = Decimal("1")
+        cent = Decimal("0.01")
+        for item in invoice.line_items:
+            gross = item.quantity * item.unit_price
+            line_tax = gross * item.tax_rate
+            exclusive_subtotal += gross
+            exclusive_tax += line_tax
+            exclusive_tax_per_line += line_tax.quantize(
+                cent, rounding=ROUND_HALF_UP
             )
-        return sum(
-            (item.quantity * item.unit_price for item in invoice.line_items),
-            start=Decimal("0"),
-        )
+            net = gross / (one + item.tax_rate)
+            inclusive_subtotal += net
+            inclusive_tax += gross - net
+        return {
+            "exclusive_subtotal": exclusive_subtotal,
+            "exclusive_tax": exclusive_tax,
+            "exclusive_tax_per_line": exclusive_tax_per_line,
+            "inclusive_subtotal": inclusive_subtotal,
+            "inclusive_tax": inclusive_tax,
+        }
     except (DecimalException, ArithmeticError):
         return None
-
-
-def _line_tax_values(invoice: Invoice) -> tuple[Decimal | None, Decimal | None]:
-    """Return aggregate tax and the sum of per-line cent-rounded tax."""
-    try:
-        aggregate = sum(
-            (
-                item.quantity * item.unit_price * item.tax_rate
-                for item in invoice.line_items
-            ),
-            start=Decimal("0"),
-        )
-        per_line_rounded = sum(
-            (
-                (item.quantity * item.unit_price * item.tax_rate).quantize(
-                    Decimal("0.01"), rounding=ROUND_HALF_UP
-                )
-                for item in invoice.line_items
-            ),
-            start=Decimal("0"),
-        )
-        return aggregate, per_line_rounded
-    except (DecimalException, ArithmeticError):
-        return None, None
 
 
 def _add(
@@ -219,8 +218,8 @@ def validate_invoice(
             "invoice_number",
         )
 
-    expected_subtotal = _line_sum(invoice, include_tax=False)
-    if expected_subtotal is None:
+    amounts = _line_amounts(invoice)
+    if amounts is None:
         _add(
             exceptions,
             ExceptionCode.AMOUNT_MISMATCH,
@@ -228,25 +227,6 @@ def validate_invoice(
             "Line-item subtotal could not be calculated safely; check the amounts.",
             "subtotal",
         )
-    elif invoice.subtotal < 0:
-        _add(
-            exceptions,
-            ExceptionCode.AMOUNT_MISMATCH,
-            "blocking",
-            f"The stated subtotal is {invoice.subtotal}; monetary amounts must be non-negative.",
-            "subtotal",
-        )
-    elif _differs_beyond_tolerance(expected_subtotal, invoice.subtotal):
-        _add(
-            exceptions,
-            ExceptionCode.AMOUNT_MISMATCH,
-            "blocking",
-            f"Line items sum to {expected_subtotal}, but the stated subtotal is {invoice.subtotal}.",
-            "subtotal",
-        )
-
-    expected_tax, expected_tax_per_line = _line_tax_values(invoice)
-    if expected_tax is None and expected_tax_per_line is None:
         _add(
             exceptions,
             ExceptionCode.TAX_MISMATCH,
@@ -254,34 +234,68 @@ def validate_invoice(
             "Line-item tax could not be calculated safely; check the amounts.",
             "tax_amount",
         )
-    elif invoice.tax_amount < 0:
-        _add(
-            exceptions,
-            ExceptionCode.TAX_MISMATCH,
-            "blocking",
-            f"The stated tax amount is {invoice.tax_amount}; monetary amounts must be non-negative.",
-            "tax_amount",
+    else:
+        exclusive_subtotal = amounts["exclusive_subtotal"]
+        exclusive_tax = amounts["exclusive_tax"]
+        exclusive_tax_per_line = amounts["exclusive_tax_per_line"]
+        inclusive_subtotal = amounts["inclusive_subtotal"]
+        inclusive_tax = amounts["inclusive_tax"]
+
+        # A VAT-inclusive invoice prints gross unit prices/row amounts but an
+        # ex-VAT subtotal and tax. Accept it only when BOTH the subtotal and
+        # tax reconcile under the inclusive interpretation; otherwise keep the
+        # original exclusive-tax checks and error messages.
+        inclusive_mode = (
+            not _differs_beyond_tolerance(inclusive_subtotal, invoice.subtotal)
+            and not _differs_beyond_tolerance(inclusive_tax, invoice.tax_amount)
         )
-    elif not (
-        (
-            expected_tax is not None
-            and not _differs_beyond_tolerance(expected_tax, invoice.tax_amount)
+        subtotal_matches = inclusive_mode or not _differs_beyond_tolerance(
+            exclusive_subtotal, invoice.subtotal
         )
-        or (
-            expected_tax_per_line is not None
-            and not _differs_beyond_tolerance(
-                expected_tax_per_line, invoice.tax_amount
+        tax_matches = inclusive_mode or not (
+            _differs_beyond_tolerance(exclusive_tax, invoice.tax_amount)
+            and _differs_beyond_tolerance(
+                exclusive_tax_per_line, invoice.tax_amount
             )
         )
-    ):
-        _add(
-            exceptions,
-            ExceptionCode.TAX_MISMATCH,
-            "blocking",
-            f"Calculated tax is {expected_tax} (or {expected_tax_per_line} with "
-            f"per-line cent rounding), but the stated tax is {invoice.tax_amount}.",
-            "tax_amount",
-        )
+
+        if invoice.subtotal < 0:
+            _add(
+                exceptions,
+                ExceptionCode.AMOUNT_MISMATCH,
+                "blocking",
+                f"The stated subtotal is {invoice.subtotal}; monetary amounts must be non-negative.",
+                "subtotal",
+            )
+        elif not subtotal_matches:
+            _add(
+                exceptions,
+                ExceptionCode.AMOUNT_MISMATCH,
+                "blocking",
+                f"Line items sum to {exclusive_subtotal} "
+                f"(or {inclusive_subtotal} if unit prices include tax), "
+                f"but the stated subtotal is {invoice.subtotal}.",
+                "subtotal",
+            )
+
+        if invoice.tax_amount < 0:
+            _add(
+                exceptions,
+                ExceptionCode.TAX_MISMATCH,
+                "blocking",
+                f"The stated tax amount is {invoice.tax_amount}; monetary amounts must be non-negative.",
+                "tax_amount",
+            )
+        elif not tax_matches:
+            _add(
+                exceptions,
+                ExceptionCode.TAX_MISMATCH,
+                "blocking",
+                f"Calculated tax is {exclusive_tax} (or {exclusive_tax_per_line} "
+                f"with per-line cent rounding, or {inclusive_tax} if unit prices "
+                f"include tax), but the stated tax is {invoice.tax_amount}.",
+                "tax_amount",
+            )
 
     try:
         expected_total: Decimal | None = invoice.subtotal + invoice.tax_amount

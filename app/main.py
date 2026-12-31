@@ -1,14 +1,11 @@
 from __future__ import annotations
 
-import math
 import unicodedata
 import uuid
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
@@ -56,7 +53,7 @@ def _safe_filename(raw: str | None, default: str) -> str:
             ),
         )
     if (
-        any(unicodedata.category(char) in {"Cc", "Zl", "Zp"} for char in filename)
+        any(unicodedata.category(char) in {"Cc", "Cf", "Zl", "Zp"} for char in filename)
         or contains_bidi_control(filename)
     ):
         raise HTTPException(
@@ -66,28 +63,35 @@ def _safe_filename(raw: str | None, default: str) -> str:
     return filename
 
 
-def _json_safe(value: Any) -> Any:
-    """Replace non-finite numbers before a validation error is serialized as JSON."""
-    if isinstance(value, float):
-        return value if math.isfinite(value) else str(value)
-    if isinstance(value, Decimal):
-        return str(value)
-    if isinstance(value, dict):
-        return {str(key): _json_safe(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_json_safe(item) for item in value]
-    return value
+def _safe_validation_errors(exc: RequestValidationError) -> list[dict[str, Any]]:
+    """Return a bounded, JSON-safe error summary without echoing input.
+
+    Pydantic errors include the rejected input value; for a deeply nested
+    value, serializing that input recursively can hit Python's recursion limit.
+    Only scalar/type/location information is exposed instead.
+    """
+    errors: list[dict[str, Any]] = []
+    for error in exc.errors()[:50]:
+        location = error.get("loc", ())
+        if not isinstance(location, (list, tuple)):
+            location = (location,)
+        errors.append(
+            {
+                "type": str(error.get("type", ""))[:100],
+                "loc": [str(part)[:100] for part in list(location)[:30]],
+                "msg": str(error.get("msg", ""))[:500],
+            }
+        )
+    return errors
 
 
 @app.exception_handler(RequestValidationError)
 async def request_validation_exception_handler(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
-    # FastAPI's default handler echoes the rejected input. A raw NaN/Infinity
-    # token therefore cannot be serialized safely; emit a JSON-safe 422 instead.
     return JSONResponse(
         status_code=422,
-        content={"detail": _json_safe(jsonable_encoder(exc.errors()))},
+        content={"detail": _safe_validation_errors(exc)},
     )
 
 

@@ -1,0 +1,50 @@
+{
+  "campaign": "lead-loop campaign-01",
+  "role": "bug-fix-loop",
+  "baseline_commit": "0551d0c",
+  "baseline_at_fixer_start": {"pytest_passed": 203, "pytest_xfailed": 8},
+  "status": {
+    "A_identifier_normalization": "fixed",
+    "B_multi_invoice_detection": "fixed",
+    "C_currency_identity_detection": "fixed",
+    "D_negative_line_labels": "fixed",
+    "E_vat_inclusive_pricing": "fixed",
+    "F_deep_nested_validation_error_422": "fixed",
+    "G_invisible_format_characters": "fixed",
+    "H_vision_output_text_policy": "fixed",
+    "I_ocr_model_quality_residuals": "residual"
+  },
+  "fixed_findings": [
+    "TT-C1-DUP-001", "TT-C1-DUP-002", "TT-C1-PO-001",
+    "TT-C1-MULTI-001", "TT-C1-MULTI-002", "TT-C1-MULTI-003",
+    "TT-C1-OCR-002", "TT-C1-INJ-001",
+    "TT-C1-CUR-002", "TT-C1-CUR-003", "TT-C1-CUR-004", "TT-C1-CUR-005", "TT-C1-CUR-006",
+    "TT-C1-FLD-001", "TT-C1-FLD-002",
+    "RT-C01-F-001", "RT-C01-F-002", "RT-C01-F-003", "RT-C01-F-004",
+    "RT-C01-F-005", "RT-C01-F-006", "RT-C01-F-007", "RT-C01-F-008"
+  ],
+  "residual_cases": [
+    "TT-C1-REG-004", "TT-C1-REG-005", "TT-C1-REG-007", "TT-C1-REG-008"
+  ],
+  "changed_files": [
+    "app/models.py", "app/extraction.py", "app/validation.py", "app/main.py", "app/vision_review.py",
+    "tests/test_redteam_campaign01.py", "tests/test_lead_loop_c1_fixes.py",
+    "README.md", "docs/test_team.md",
+    "reports/lead-loop/campaign-01/fix/fix-report.md",
+    "reports/lead-loop/campaign-01/fix/fix-report.json",
+    "reports/lead-loop/campaign-01/fix/test-team-deterministic-replay.json",
+    "reports/lead-loop/campaign-01/fix/redteam-archived-cases-replay.json",
+    "reports/lead-loop/campaign-01/fix/ocr-residual-diagnostics.md"
+  ],
+  "verification": {
+    "pytest": {"passed": 282, "failed": 0, "xfailed": 0, "warnings": 6, "seconds": 65.09},
+    "new_regression_tests": 71,
+    "formerly_xfailed_red_tests_now_passing": 8,
+    "red_archived_99_case_replay": {"total": 99, "safe": 99, "suspected": 0, "error": 0},
+    "red_fresh_5_round_rerun": {"cases": 35, "safe": 35, "suspected": 0, "error": 0, "findings": 0, "network": 0, "live": 0},
+    "test_team_deterministic_replay_cases": 15,
+    "live_model_calls": 0,
+    "network_calls": 0
+  },
+  "next_step": "test-team post-fix live rerun of key cases using remaining 26 model HTTP attempts; optional OCR residual rerun; lead screenshot verification and commit/push"
+}

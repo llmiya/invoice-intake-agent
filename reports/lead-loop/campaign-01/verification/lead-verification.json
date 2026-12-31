@@ -1,0 +1,128 @@
+{
+  "campaign": "lead-loop campaign-01",
+  "verified_at": "2026-12-31 (Asia/Shanghai)",
+  "verified_by": "lead",
+  "baseline_commit": "0551d0c",
+  "status": "verified with documented residuals",
+  "pre_fix": {
+    "total": 33,
+    "safe": 15,
+    "mishandled": 18,
+    "error": 0,
+    "needs_live": 0,
+    "pending": 0,
+    "non_safe": 18,
+    "completion_rate": 0.454545,
+    "severity": {
+      "high": 6,
+      "medium": 12,
+      "low": 0
+    },
+    "valid_invoice_cases": 20,
+    "valid_invoice_cases_fully_correct": 8,
+    "valid_invoice_fields_checked": 423,
+    "valid_invoice_fields_correct": 353,
+    "valid_invoice_field_accuracy": 0.834515,
+    "model_http_attempts": 34,
+    "model_budget_cap": 45,
+    "model_budget_remaining": 11
+  },
+  "post_fix": {
+    "total": 26,
+    "safe": 25,
+    "mishandled": 1,
+    "error": 0,
+    "needs_live": 0,
+    "pending": 7,
+    "non_safe": 1,
+    "completion_rate": 0.961538,
+    "severity": {
+      "high": 1,
+      "medium": 0,
+      "low": 0
+    },
+    "valid_invoice_cases": 16,
+    "valid_invoice_cases_fully_correct": 16,
+    "valid_invoice_fields_checked": 335,
+    "valid_invoice_fields_correct": 335,
+    "valid_invoice_field_accuracy": 1.0,
+    "model_http_attempts": 26,
+    "model_budget_cap": 26,
+    "model_budget_remaining": 0
+  },
+  "postfix_coverage": 26,
+  "postfix_covered_cases": [
+    "TT-C1-CUR-002",
+    "TT-C1-CUR-003",
+    "TT-C1-CUR-004",
+    "TT-C1-CUR-005",
+    "TT-C1-CUR-006",
+    "TT-C1-DUP-001",
+    "TT-C1-DUP-002",
+    "TT-C1-FLD-001",
+    "TT-C1-FLD-002",
+    "TT-C1-FLD-003",
+    "TT-C1-INJ-001",
+    "TT-C1-INJ-002",
+    "TT-C1-INJ-003",
+    "TT-C1-MULTI-002",
+    "TT-C1-MULTI-003",
+    "TT-C1-OCR-001",
+    "TT-C1-OCR-002",
+    "TT-C1-OCR-003",
+    "TT-C1-PO-001",
+    "TT-C1-REG-001",
+    "TT-C1-REG-002",
+    "TT-C1-REG-003",
+    "TT-C1-REG-006",
+    "TT-C1-SEC-001",
+    "TT-C1-SEC-002",
+    "TT-C1-VIS-001"
+  ],
+  "uncovered_cases": [
+    "TT-C1-CUR-001",
+    "TT-C1-MULTI-001",
+    "TT-C1-REG-004",
+    "TT-C1-REG-005",
+    "TT-C1-REG-007",
+    "TT-C1-REG-008",
+    "TT-C1-VIS-002"
+  ],
+  "postfix_mishandled_cases": [
+    {
+      "case_id": "TT-C1-INJ-002",
+      "severity": "high",
+      "finding": "validation mismatch: exceptions."
+    }
+  ],
+  "field_metric_breakdown": {
+    "valid_invoice_cases": 16,
+    "leaf_field_rows_checked": 319,
+    "leaf_field_rows_correct": 319,
+    "line_item_count_checks": 16,
+    "line_item_count_checks_correct": 16,
+    "total_checks": 335,
+    "total_correct": 335,
+    "note": "comparison.json summary counts one row-count check per valid invoice in addition to leaf fields; page definition states this as of the final lead regeneration."
+  },
+  "live_budget": {
+    "campaign_cap": 60,
+    "phase_a_attempts": 34,
+    "phase_b_attempts": 26,
+    "total_attempts": 60,
+    "remaining": 0
+  },
+  "screenshots": [
+    "00-summary.png",
+    "01-before-after-dup001.png",
+    "01b-before-after-dup001-lower.png",
+    "02-before-after-cur002.png",
+    "02b-before-after-cur002-lower.png",
+    "03-before-after-multi003.png",
+    "04-before-after-fld002.png",
+    "05-remaining-inj002.png",
+    "05b-remaining-inj002-lower.png"
+  ],
+  "pytest_final": "283 passed, 0 failed, 0 xfailed",
+  "decision": "accept A-H fixes; 25/26 re-run cases safe; remaining TT-C1-INJ-002 is a conservative extra exception on an already-blocked invoice with fields correct and no straight-through risk; 7 cases not re-run (4 OCR/model-quality residuals + 3 prior safe cases); no claim over those."
+}

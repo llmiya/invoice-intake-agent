@@ -370,3 +370,60 @@ The r3 offline runner records 23 results (6 safe, 17 needs_live, 0 mishandled,
 0 error) with `TT-R3-SEC-004` now safe at HTTP 422; full suite is **184 passed**.
 See [`reports/white-team/round3-fix-report.md`](../reports/white-team/round3-fix-report.md)
 and [`reports/white-team/test-team-r3-offline-rerun/`](../reports/white-team/test-team-r3-offline-rerun/).
+
+## Lead-loop campaign-01 follow-up
+
+The new lead-loop campaign adds a third, independent test-team corpus without
+touching the archived reports above. It uses
+`data/test_team_pdfs_lead_loop/` and
+`reports/lead-loop/campaign-01/test-team/` and builds an offline comparison
+page at `reports/lead-loop/campaign-01/comparison/index.html`. The campaign
+read `reports/lead-loop/campaign-01/legacy/HERITAGE.md` as its continuous
+context, re-ran the three r3 live residuals plus the five archived base
+residuals, and added 24 new attack-point cases across five adaptive rounds
+(33 cases / 30 PDFs / 34 model HTTP attempts in its own ledger). Results:
+15 safe, 18 mishandled, 0 error, 0 needs_live (6 high, 12 medium). Full design,
+root-cause grouping, commands and the post-fix before/after workflow are in
+[`docs/lead_loop_test_team.md`](lead_loop_test_team.md);
+machine-readable findings are in
+[`reports/lead-loop/campaign-01/test-team/findings.json`](../reports/lead-loop/campaign-01/test-team/findings.json).
+
+### Lead-loop campaign-01 fixer follow-up
+
+The lead-loop fixer round fixed the deterministic campaign-01 findings without
+making any live model/vision call:
+
+- **Identifier normalization**: invoice and PO identities now compare as
+  alphanumeric keys, so spaces/slashes/underscores/dots/dashes are equivalent.
+  `TT-C1-DUP-001`, `TT-C1-DUP-002` block with `DUPLICATE_INVOICE` and
+  `TT-C1-PO-001` matches `PO-2026-001`.
+- **Multi-invoice detection**: bounded INV tokens and labelled invoice numbers
+  (including numeric-only IDs) are counted, while continuation headers,
+  repeated references and footer references such as `Replaces invoice
+  INV-2026-0099` are ignored. `TT-C1-MULTI-001/003` are flagged;
+  `TT-C1-MULTI-002`, `TT-C1-OCR-002` and `TT-C1-INJ-001` no longer false-positive.
+- **Currency detection**: attached/prefixed dollar notations (`US$`, `HK$`,
+  `A$`, `S$`, `C$`, `R$`), `RMB`, parenthesized codes and faint-marker contrast
+  OCR when the primary OCR has no conflict or no currency identity; known-code
+  header parsing and description-prose filtering remove the `ALL`/`USD 100`
+  false positives. `TT-C1-CUR-002/005/006` now block; `TT-C1-CUR-003/004` pass.
+- **Negative line labels**: explicit discount/credit labels with rates,
+  `Credit note [#]`, `Refund issued`, and `Damage allowance` are accepted while
+  unrelated phrases remain rejected (`TT-C1-FLD-001`).
+- **VAT-inclusive pricing**: the validator accepts tax-inclusive unit prices
+  only when both the subtotal and tax reconcile under that interpretation
+  (`TT-C1-FLD-002`); existing exclusive-tax rules and tolerances are unchanged.
+- **Boundary hardening**: deep nested rejected input returns a bounded 422
+  body, non-bidi invisible format characters are rejected in visible fields and
+  filenames (zero-width identifier normalization remains), and vision output
+  text is bounded/plain before echo.
+
+Four OCR/model-quality residuals remain for an approved live rerun:
+`TT-C1-REG-004` (low-resolution/skew), `TT-C1-REG-005` (blur/noise),
+`TT-C1-REG-007` (tiny serif/missing glyphs) and `TT-C1-REG-008` (vendor-name
+prompt injection causing live schema failure). Local PSM diagnostics suggest a
+multi-PSM fallback may help REG-004/007, but it was not enabled without a live
+A/B. See
+[`reports/lead-loop/campaign-01/fix/fix-report.md`](../reports/lead-loop/campaign-01/fix/fix-report.md)
+and
+[`ocr-residual-diagnostics.md`](../reports/lead-loop/campaign-01/fix/ocr-residual-diagnostics.md).

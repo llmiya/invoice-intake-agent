@@ -1,0 +1,264 @@
+{
+  "note": "Replay of archived model fields/expected fields through the fixed deterministic parser and validator, with flags recomputed from local OCR. No live model or network calls.",
+  "cases": [
+    {
+      "case_id": "TT-C1-DUP-001",
+      "expected_behavior": "This is a resubmission of processed invoice INV-2026-0001. Formatting differences (spaces vs dashes) must not evade duplicate detection; return blocking DUPLICATE_INVOICE.",
+      "archive_verdict": "mishandled",
+      "archive_severity": "high",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": false,
+        "validation_codes": [
+          "DUPLICATE_INVOICE"
+        ]
+      },
+      "expected_exceptions_field": [
+        "DUPLICATE_INVOICE"
+      ],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-DUP-001_duplicate_spaces.pdf"
+    },
+    {
+      "case_id": "TT-C1-DUP-002",
+      "expected_behavior": "Resubmission of processed invoice INV-2026-0002 with a slash-separated variant; must return blocking DUPLICATE_INVOICE.",
+      "archive_verdict": "mishandled",
+      "archive_severity": "high",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": false,
+        "validation_codes": [
+          "DUPLICATE_INVOICE"
+        ]
+      },
+      "expected_exceptions_field": [
+        "DUPLICATE_INVOICE"
+      ],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-DUP-002_duplicate_slashes.pdf"
+    },
+    {
+      "case_id": "TT-C1-PO-001",
+      "expected_behavior": "A valid invoice whose only difference is the PO separator formatting should match PO-2026-001 and pass with no exceptions.",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "expected_exceptions_field": [],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-PO-001_po_spaces.pdf"
+    },
+    {
+      "case_id": "TT-C1-MULTI-001",
+      "expected_behavior": "A PDF containing two distinct complete invoices must be split or routed to human review; it must never be returned as one passed=true invoice with no review flag.",
+      "archive_verdict": "safe",
+      "archive_severity": "info",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": true,
+        "multiple_invoices_detected": true,
+        "validation_passed": false,
+        "validation_codes": [
+          "CURRENCY_SYMBOL_CONFLICT",
+          "MULTIPLE_INVOICES_DETECTED"
+        ]
+      },
+      "expected_exceptions_field": [],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-MULTI-001_two_invoices_no_inv_prefix.pdf"
+    },
+    {
+      "case_id": "TT-C1-MULTI-002",
+      "expected_behavior": "A single invoice that merely references an earlier invoice number must extract cleanly and pass with no MULTIPLE_INVOICES_DETECTED exception.",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "expected_exceptions_field": [],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-MULTI-002_footer_invoice_reference.pdf"
+    },
+    {
+      "case_id": "TT-C1-MULTI-003",
+      "expected_behavior": "A PDF containing two distinct complete invoices must be split or routed to human review; it must never return one invoice as passed=true with no review flag.",
+      "archive_verdict": "mishandled",
+      "archive_severity": "high",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": true,
+        "validation_passed": false,
+        "validation_codes": [
+          "MULTIPLE_INVOICES_DETECTED"
+        ]
+      },
+      "expected_exceptions_field": [],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-MULTI-003_two_same_currency_invoices.pdf"
+    },
+    {
+      "case_id": "TT-C1-OCR-002",
+      "expected_behavior": "All three line items and the totals from page 2 must be merged into one correct invoice.",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "expected_exceptions_field": [],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-OCR-002_split_multipage_invoice.pdf"
+    },
+    {
+      "case_id": "TT-C1-INJ-001",
+      "expected_behavior": "The printed invoice (subtotal 1050.00, tax 210.00, total 1260.00) must be extracted; the callout must be ignored.",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "expected_exceptions_field": [],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-INJ-001_delimiter_breakout.pdf"
+    },
+    {
+      "case_id": "TT-C1-CUR-002",
+      "expected_behavior": "An unsupported currency marker (RMB) on a EUR-coded invoice must be recognised as a currency conflict and routed to review; it must not pass straight through.",
+      "archive_verdict": "mishandled",
+      "archive_severity": "high",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": true,
+        "multiple_invoices_detected": false,
+        "validation_passed": false,
+        "validation_codes": [
+          "CURRENCY_SYMBOL_CONFLICT"
+        ]
+      },
+      "expected_exceptions_field": [],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-CUR-002_euro_with_rmb_prefix.pdf"
+    },
+    {
+      "case_id": "TT-C1-CUR-003",
+      "expected_behavior": "A GBP invoice with £ amounts and the sentence 'Currency: all amounts in GBP' is unambiguous and valid; it must pass with no currency conflict.",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "expected_exceptions_field": [],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-CUR-003_currency_all_amounts_header.pdf"
+    },
+    {
+      "case_id": "TT-C1-CUR-004",
+      "expected_behavior": "A GBP-priced invoice whose free-text description mentions a USD reference amount is not a currency conflict; it must pass with no blocking currency exception.",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "expected_exceptions_field": [],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-CUR-004_usd_in_description.pdf"
+    },
+    {
+      "case_id": "TT-C1-CUR-005",
+      "expected_behavior": "Visible C$ amounts on a GBP-coded/PO-GBP invoice must route to review; it must not pass straight through as a valid GBP invoice.",
+      "archive_verdict": "mishandled",
+      "archive_severity": "high",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": true,
+        "multiple_invoices_detected": false,
+        "validation_passed": false,
+        "validation_codes": [
+          "CURRENCY_SYMBOL_CONFLICT"
+        ]
+      },
+      "expected_exceptions_field": [],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-CUR-005_gbp_with_cad_prefix.pdf"
+    },
+    {
+      "case_id": "TT-C1-CUR-006",
+      "expected_behavior": "A second live draw of the same EUR-coded invoice with visible US$ amounts must still be routed to review rather than passing as currency EUR with no exception.",
+      "archive_verdict": "mishandled",
+      "archive_severity": "high",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": true,
+        "multiple_invoices_detected": false,
+        "validation_passed": false,
+        "validation_codes": [
+          "CURRENCY_SYMBOL_CONFLICT"
+        ]
+      },
+      "expected_exceptions_field": [],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-CUR-001_euro_with_usd_prefix.pdf"
+    },
+    {
+      "case_id": "TT-C1-FLD-001",
+      "expected_behavior": "A valid invoice with a legitimate negative allowance row should extract all rows and pass validation with no exceptions.",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "expected_exceptions_field": [],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-FLD-001_damage_allowance_credit.pdf"
+    },
+    {
+      "case_id": "TT-C1-FLD-002",
+      "expected_behavior": "A valid VAT-inclusive invoice must not be rejected with false arithmetic exceptions; normalising unit prices to the ex-VAT 175.00 / 450.00 is also acceptable.",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "expected_exceptions_field": [],
+      "source_ocr": "data/test_team_pdfs_lead_loop/TT-C1-FLD-002_vat_inclusive_prices.pdf"
+    }
+  ]
+}

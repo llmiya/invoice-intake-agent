@@ -31,11 +31,27 @@ BIDI_CONTROL_CHARS = frozenset(
 )
 
 _DISCOUNT_LABEL_RE = re.compile(
-    r"^(?:(?:loyalty|volume|early|prompt|bulk|trade|partner|customer|special|"
-    r"order|invoice|seasonal|clearance|member|introductory|year[- ]end)\s+)*"
-    r"(?:discounts?|rebates?|credits?|refunds?|adjustments?|treuerabatt|rabatt|"
-    r"remise|descuento|sconto|abattement|r[ée]duction)$",
+    r"^(?:(?:loyalty|volume|early|prompt|payment|bulk|trade|partner|customer|"
+    r"special|order|invoice|seasonal|clearance|member|introductory|year[- ]end|"
+    r"promotional|price|damage|damaged\s+goods|billing|settlement|service|"
+    r"quality|late|short|over|under)\s+)*"
+    r"(?:discounts?|rebates?|credits?|refunds?|adjustments?|allowances?|"
+    r"retentions?|write[- ]?offs?|settlements?|treuerabatt|rabatt|remise|"
+    r"descuento|sconto|abattement|r[ée]duction)$",
     re.IGNORECASE,
+)
+
+_CREDIT_NOTE_RE = re.compile(
+    r"^credit\s+(?:notes?|memos?)"
+    r"(?:\s+(?:no\.?|number|#)\s*[a-z0-9._/-]+)?$",
+    re.IGNORECASE,
+)
+_REFUND_ISSUED_RE = re.compile(r"^refunds?\s+issued$", re.IGNORECASE)
+_TRAILING_DISCOUNT_QUALIFIER_RE = re.compile(
+    r"\s*(?:"
+    r"\(\s*[-+]?[£€$]?\s*\d+(?:\.\d+)?\s*%?\s*\)"
+    r"|[-+]?[£€$]?\s*\d+(?:\.\d+)?\s*%?"
+    r")\s*$"
 )
 
 
@@ -53,22 +69,37 @@ def _is_discount_label(description: str) -> bool:
     authorization. Common localized labels are included for real invoices.
     """
     text = " ".join(description.strip().rstrip(".:;,").split())
+    if _CREDIT_NOTE_RE.fullmatch(text) or _REFUND_ISSUED_RE.fullmatch(text):
+        return True
+    # Explicit labelled lines sometimes repeat the rate or a parenthesized
+    # amount ("Loyalty discount 10%", "Loyalty discount (10%)") or use a
+    # "Less:" prefix. Strip only a single trailing numeric qualifier; leave
+    # arbitrary trailing words such as "credit card processing fee" intact so
+    # they remain rejected.
+    text = re.sub(r"^(?:less|minus)\s*[:\-]?\s*", "", text, flags=re.IGNORECASE)
+    text = _TRAILING_DISCOUNT_QUALIFIER_RE.sub("", text).strip()
     return bool(_DISCOUNT_LABEL_RE.fullmatch(text))
 
 
-def _reject_control_characters(value: str | None) -> str | None:
+def _reject_control_characters(
+    value: str | None, *, allow_format_characters: bool = False
+) -> str | None:
     """Reject C0/C1 controls, bidi controls and Unicode line/paragraph separators.
 
     Leading/trailing whitespace is handled by the extraction normalizer; any
     control or line-breaking character that remains inside a field is a
     data-integrity and log-splitting risk.
     """
-    if value is not None and any(
-        unicodedata.category(char) in {"Cc", "Zl", "Zp"} for char in value
-    ) or contains_bidi_control(value):
-        raise ValueError(
-            "must not contain control characters, bidi controls or line separators"
-        )
+    if value is None:
+        return value
+    for char in value:
+        category = unicodedata.category(char)
+        if category in {"Cc", "Zl", "Zp"} or contains_bidi_control(char):
+            raise ValueError(
+                "must not contain control characters, bidi controls or line separators"
+            )
+        if category == "Cf" and not allow_format_characters:
+            raise ValueError("must not contain invisible format characters")
     return value
 
 
@@ -138,15 +169,17 @@ class Invoice(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    @field_validator(
-        "invoice_number",
-        "vendor_name",
-        "vendor_address",
-        "customer_name",
-        "po_number",
-    )
+    @field_validator("invoice_number", "po_number")
     @classmethod
-    def _fields_are_plain_text(cls, value: str | None) -> str | None:
+    def _identifiers_are_plain_text(cls, value: str | None) -> str | None:
+        # Non-bidi format characters are retained on identifiers so the
+        # identifier normalizer can collapse zero-width/BOM variants for
+        # duplicate detection; visible fields reject them outright.
+        return _reject_control_characters(value, allow_format_characters=True)
+
+    @field_validator("vendor_name", "vendor_address", "customer_name")
+    @classmethod
+    def _visible_fields_are_plain_text(cls, value: str | None) -> str | None:
         return _reject_control_characters(value)
 
 

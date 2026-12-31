@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, DecimalException, InvalidOperation
@@ -15,7 +16,16 @@ from .extraction import (
     post_chat_completion,
     render_pdf_pages,
 )
-from .models import Invoice, ValidationResult, VisionReviewMismatch, VisionReviewResult
+from .models import (
+    MAX_INVOICE_NUMBER_LENGTH,
+    MAX_PO_NUMBER_LENGTH,
+    MAX_VENDOR_NAME_LENGTH,
+    Invoice,
+    ValidationResult,
+    VisionReviewMismatch,
+    VisionReviewResult,
+    contains_bidi_control,
+)
 
 
 VISION_DPI = 150
@@ -34,6 +44,14 @@ VISION_FIELDS: tuple[str, ...] = (
     "tax_amount",
     "total",
 )
+
+_VISION_TEXT_LIMITS = {
+    "invoice_number": MAX_INVOICE_NUMBER_LENGTH,
+    "vendor_name": MAX_VENDOR_NAME_LENGTH,
+    "po_number": MAX_PO_NUMBER_LENGTH,
+    "currency": 16,
+}
+_VISION_TEXT_FIELDS = tuple(_VISION_TEXT_LIMITS)
 
 
 class VisionReviewError(ExtractionError):
@@ -113,6 +131,32 @@ def _clean_text(value: Any) -> str | None:
     return text or None
 
 
+def _clean_vision_text(value: Any, field: str) -> str | None:
+    """Apply the primary-extraction text policy before echoing vision output."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise VisionReviewError(
+            f"Vision model field {field} must be a string or null."
+        )
+    # Check the raw value for control/invisible characters before whitespace
+    # normalization, then bound the value that may be echoed back in mismatches.
+    if any(
+        unicodedata.category(char) in {"Cc", "Cf", "Zl", "Zp"}
+        for char in value
+    ) or contains_bidi_control(value):
+        raise VisionReviewError(
+            f"Vision model field {field} contains control or invisible characters."
+        )
+    text = " ".join(value.split())
+    limit = _VISION_TEXT_LIMITS[field]
+    if len(text) > limit:
+        raise VisionReviewError(
+            f"Vision model field {field} exceeds the maximum length of {limit} characters."
+        )
+    return text or None
+
+
 def _clean_decimal(value: Any) -> Decimal | None:
     def finite(number: Decimal) -> Decimal | None:
         return number if number.is_finite() else None
@@ -185,6 +229,8 @@ def _parse_vision_json(raw: str) -> dict[str, Any]:
         raise VisionReviewError(
             "Vision model output was missing fields: " + ", ".join(missing)
         )
+    for field in _VISION_TEXT_FIELDS:
+        data[field] = _clean_vision_text(data.get(field), field)
     return data
 
 
