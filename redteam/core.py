@@ -7,6 +7,7 @@ replayed from ``reports/redteam/cases.jsonl``.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -20,6 +21,16 @@ _MISSING = object()
 def repeat_text(text: str, count: int) -> dict[str, Any]:
     """Compact, deterministic representation of a long repeated string."""
     return {"$repeat": {"text": text, "count": int(count)}}
+
+
+def repeat_with_suffix(text: str, count: int, suffix: str) -> dict[str, Any]:
+    """Compact representation of a repeated stem followed by a suffix."""
+    return {"$repeat": {"text": text, "count": int(count), "suffix": suffix}}
+
+
+def repeat_items(item: Any, count: int) -> dict[str, Any]:
+    """Compact representation of a repeated JSON list item."""
+    return {"$repeat_items": {"item": item, "count": int(count)}}
 
 
 def patterned_bytes(size: int, *, prefix: str = "", pattern: str = "A") -> dict[str, Any]:
@@ -41,7 +52,18 @@ def materialize(value: Any) -> Any:
             count = int(spec["count"])
             if count < 0 or count > 2_000_000:
                 raise ValueError("repeat count is outside the harness safety bound")
-            return text * count
+            prefix = str(spec.get("prefix", ""))
+            suffix = str(spec.get("suffix", ""))
+            if len(prefix) + len(suffix) > 10000:
+                raise ValueError("repeat affixes are outside the harness safety bound")
+            return prefix + (text * count) + suffix
+        if set(value) == {"$repeat_items"}:
+            spec = value["$repeat_items"]
+            count = int(spec["count"])
+            if count < 0 or count > 100_000:
+                raise ValueError("repeat item count is outside the harness safety bound")
+            item = materialize(spec["item"])
+            return [copy.deepcopy(item) for _ in range(count)]
         if set(value) == {"$bytes"}:
             spec = value["$bytes"]
             size = int(spec["size"])
@@ -222,6 +244,25 @@ def run_oracle(oracle: dict[str, Any], actual: dict[str, Any]) -> list[str]:
             failures.append(
                 f"{path} {check['op']} {check.get('value')!r} failed (actual={display!r})"
             )
+    for block in oracle.get("conditional_checks", []):
+        conditions = block.get("when", [])
+        conditions_met = True
+        for condition in conditions:
+            resolved = resolve_path(actual, condition["path"])
+            if not evaluate_op(resolved, condition["op"], condition.get("value")):
+                conditions_met = False
+                break
+        if not conditions_met:
+            continue
+        for check in block.get("then", []):
+            path = check["path"]
+            resolved = resolve_path(actual, path)
+            if not evaluate_op(resolved, check["op"], check.get("value")):
+                display = "<missing>" if resolved is _MISSING else compact(resolved)
+                failures.append(
+                    f"[conditional] {path} {check['op']} {check.get('value')!r} failed "
+                    f"(actual={display!r})"
+                )
     return failures
 
 

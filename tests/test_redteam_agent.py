@@ -53,6 +53,8 @@ def test_base_catalogue_covers_required_surfaces_and_has_required_fields() -> No
         "decide_vision_review",
     ):
         assert endpoint in targets
+    executors_used = {case["executor"] for case in cases}
+    assert {"render_pdf_pages", "vision_page_payload"} <= executors_used
 
 
 def test_materializers_are_compact_bounded_and_deterministic() -> None:
@@ -68,9 +70,17 @@ def test_materializers_are_compact_bounded_and_deterministic() -> None:
     nested = core.materialize({"a": [core.repeat_text("x", 3), {"$bytes": {"size": 3, "pattern": "B"}}]})
     assert nested == {"a": ["xxx", b"BBB"]}
     assert core.materialize({"$fixture": "data/invoices/INV-2026-0101.pdf"}).startswith(b"%PDF-")
+    assert core.materialize(core.repeat_with_suffix("f", 4000, ".pdf")) == ("f" * 4000) + ".pdf"
+
+    repeated_items = core.materialize(core.repeat_items({"value": ["x"]}, 3))
+    assert repeated_items == [{"value": ["x"]}, {"value": ["x"]}, {"value": ["x"]}]
+    repeated_items[0]["value"].append("changed")
+    assert repeated_items[1] == {"value": ["x"]}
 
     with pytest.raises(ValueError):
         core.materialize({"$repeat": {"text": "x", "count": -1}})
+    with pytest.raises(ValueError):
+        core.materialize({"$repeat_items": {"item": {}, "count": 100_001}})
     with pytest.raises(ValueError):
         core.materialize({"$bytes": {"size": 64 * 1024 * 1024 + 1}})
     with pytest.raises(ValueError):
@@ -110,6 +120,19 @@ def test_resolver_handles_arrays_substrings_and_oracle_failures() -> None:
     failures = core.run_oracle(oracle, bad)
     assert any("unhandled" in failure for failure in failures)
     assert any("HTTP status 500" in failure for failure in failures)
+
+    conditional = {
+        "status_in": [200, 422],
+        "checks": [],
+        "conditional_checks": [
+            {"when": [catalog.eq("status_code", 200)], "then": [catalog.eq("body.passed", False)]}
+        ],
+        "forbid_unhandled": True,
+    }
+    assert core.run_oracle(conditional, {"status_code": 422, "body": {"detail": "bad"}}) == []
+    assert core.run_oracle(conditional, {"status_code": 200, "body": {"passed": False}}) == []
+    assert core.run_oracle(conditional, {"status_code": 200, "body": {"passed": True}})
+    assert core.run_oracle(conditional, {"status_code": 500, "body": None})
 
 
 def test_judge_classifies_safe_suspected_error_and_live() -> None:
@@ -210,6 +233,41 @@ def test_adaptive_catalogue_is_seeded_and_uses_prior_findings() -> None:
     assert [case["case_id"] for case in exploration_only] == ["RT-R3-EXPL-01", "RT-R3-EXPL-02"]
 
 
+def test_new_adaptive_families_activate_from_new_findings() -> None:
+    prior = [
+        {"case_id": "RT-VAL-043", "verdict": "suspected_finding", "finding_key": "duplicate_combining_marks"},
+        {"case_id": "RT-VAL-048", "verdict": "suspected_finding", "finding_key": "decimal_overflow_500"},
+        {"case_id": "RT-VAL-050", "verdict": "suspected_finding", "finding_key": "unbounded_line_items"},
+        {"case_id": "RT-UPL-013", "verdict": "suspected_finding", "finding_key": "unbounded_filename"},
+        {"case_id": "RT-VAL-051", "verdict": "suspected_finding", "finding_key": "unicode_line_separators"},
+        {"case_id": "RT-PDF-001", "verdict": "suspected_finding", "finding_key": "unbounded_pdf_pages"},
+    ]
+    cases = catalog.build_adaptive_cases(2, prior, random.Random(1))
+    ids = {case["case_id"] for case in cases}
+    assert len(cases) == 13
+    for expected_id in (
+        "RT-R2-DUP2-01",
+        "RT-R2-DUP2-02",
+        "RT-R2-OVERFLOW-01",
+        "RT-R2-OVERFLOW-02",
+        "RT-R2-ITEMS-01",
+        "RT-R2-ITEMS-02",
+        "RT-R2-FNAME-01",
+        "RT-R2-FNAME-02",
+        "RT-R2-SEP-01",
+        "RT-R2-SEP-02",
+        "RT-R2-PDF-01",
+        "RT-R2-EXPL-01",
+        "RT-R2-EXPL-02",
+    ):
+        assert expected_id in ids
+    assert all(case["round"] == 2 for case in cases)
+    pdf_case = next(case for case in cases if case["case_id"] == "RT-R2-PDF-01")
+    assert pdf_case["parent_case_ids"] == ["RT-PDF-001"]
+    assert pdf_case["finding"]["key"] == "unbounded_pdf_pages"
+    assert not any(case_id.startswith("RT-R2-NONFINITE") for case_id in ids)
+
+
 def test_network_guard_blocks_and_counts_outbound_attempts() -> None:
     original_urlopen = urllib.request.urlopen
     original_create_connection = socket.create_connection
@@ -274,7 +332,8 @@ def test_run_agent_is_local_reproducible_and_consistent(tmp_path: Path) -> None:
 
     summary = (out_a / "summary.md").read_text(encoding="utf-8")
     progress = (out_a / "progress.md").read_text(encoding="utf-8")
-    assert "Cases generated: `99`" in summary
+    base_count = len(catalog.build_base_cases())
+    assert f"Cases generated: `{base_count}`" in summary
     assert "Live LLM/vision calls made: `0`" in summary
     assert "## Round 1" in progress
     assert "## Completion" in progress

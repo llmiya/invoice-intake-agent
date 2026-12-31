@@ -23,30 +23,61 @@ Machine-readable records are in `reports/redteam/cases.jsonl`,
 `results.jsonl` and `findings.jsonl`; the white-team fixes did not rewrite them.
 
 After the white-team fixes (see [`reports/white-team/fix-report.md`](../reports/white-team/fix-report.md)),
-a fresh default rerun reports **105 cases**: 102 local `safe`, 0
+a fresh post-fix 4-round rerun reports **105 cases**: 102 local `safe`, 0
 `suspected_finding`, 0 harness `error`, 3 needs-live replay specs (not
 executed) and 0 findings. The original 39 suspected evidence cases replay
 39/39 `safe`. Fresh outputs are archived under
 [`reports/white-team/redteam-rerun/`](../reports/white-team/redteam-rerun/).
+
+### Post-fix 8-round run (current)
+
+After the white-team fixes landed at `dede6d5`, the expanded catalogue was run
+for the full eight-round budget with seed `20261231` (reports in
+[`reports/redteam-8rounds/`](../reports/redteam-8rounds/)):
+
+| Measure | Result |
+|---|---:|
+| Cases generated | 208 (117 baseline + 91 adaptive/seeded) |
+| Local executions | 205 |
+| Needs-live replay specs (not executed) | 3 |
+| Local verdicts | 111 safe, 94 suspected_finding, 0 error |
+| Open findings in this run (not auto-fixed) | 6 (1 high, 2 medium, 3 low) |
+| External network attempts blocked | 0 |
+| Live LLM/vision calls | 0 |
+
+Fix confirmation for the original five findings:
+
+- `scripts/verify_redteam_evidence.py` replays all 39 original suspected
+  evidence cases as **39/39 safe**; the archived `reports/redteam/` baseline is
+  unchanged.
+- The archived baseline families (`duplicate_unicode`, `negative_tolerance`,
+  `nonfinite_json_500`, `unbounded_text`, `control_chars`) produce **zero**
+  suspected results in the new 8-round run.
+- The six new findings are separate residual gaps outside those fixes (see
+  "Post-fix findings" below); they are recorded, not repaired.
 
 ## Quick start
 
 Run from the repository root:
 
 ```bash
-# Default: seed 20261231, 4 rounds, reports rebuilt in reports/redteam
-python scripts/redteam_agent.py
+# Reproduce the post-fix 8-round run without overwriting archived evidence
+python scripts/redteam_agent.py --seed 20261231 --rounds 8 --output-dir reports/redteam-8rounds
 
-# Explicit, reproducible command
+# The archived 4-round baseline can be replayed separately if needed
 python scripts/redteam_agent.py --seed 20261231 --rounds 4 --output-dir reports/redteam
 
 # All tests, including the red-team unit/integration tests; no API key needed
 python -m pytest -q
 
-# Inspect the current result
-sed -n '1,120p' reports/redteam/summary.md
-cat reports/redteam/progress.md
+# Inspect the latest result
+sed -n '1,180p' reports/redteam-8rounds/summary.md
+cat reports/redteam-8rounds/progress.md
 ```
+
+Pass an explicit `--output-dir` when you do not intend to replace an archived
+report. The CLI default remains `reports/redteam`, which holds the archived
+baseline.
 
 `--rounds` accepts 1 through 8. The harness maximum is intentionally hard-coded
 at 8. Each run recreates its own `_scratch/` upload sandbox under the output
@@ -60,7 +91,8 @@ PyMuPDF, pytest and httpx. Tesseract and a DeepSeek key are **not** required.
 
 Each round follows the same loop:
 
-1. **Generate**: round 1 loads the baseline catalogue (99 cases). Later rounds
+1. **Generate**: round 1 loads the current baseline catalogue (117 cases).
+   Later rounds
    generate new, uniquely named variants from the previous results using a
    seeded RNG (`random.Random(seed)`).
 2. **Execute**: HTTP cases use FastAPI's in-process `TestClient`; function cases
@@ -96,8 +128,10 @@ Each round follows the same loop:
   directory and check the whole sandbox for files written outside it. Random
   `file_id` values are masked to `<uuid>` so reports are reproducible.
 - Large inputs are stored compactly as deterministic generator specs
-  (`$repeat`, `$bytes`, `$fixture`), expanded only in memory. Reports never
-  embed a 10 MB payload or a 64 KB string wholesale.
+  (`$repeat` with optional prefix/suffix, `$repeat_items`, `$bytes`, `$fixture`),
+  expanded only in memory. Repeated line-item arrays and large PDF page counts
+  are generated locally by their executors. Reports never embed a 10 MB
+  payload, a 5,000-item list or a multi-kilobyte filename wholesale.
 - The harness does not load or inspect `.env`, API keys or customer data. The
   normal application config module remains untouched.
 - **No live executor exists in the default agent.** Cases with `needs_live=true`
@@ -138,20 +172,19 @@ The baseline catalogue covers all requested surfaces:
 
 | Surface | What is exercised | Baseline examples |
 |---|---|---|
-| `validation` — `/api/validate` | 0.01 tolerance boundaries, negative totals/subtotals/tax, raw NaN/Infinity/`1e309`, string NaN/Infinity, extreme exponents, missing/empty fields, type confusion, unknown extra fields, 12k–20k strings, case/whitespace/homoglyph variants, duplicate invoice variants, PO ceiling boundaries, missing/wrong PO, reversed/impossible dates | `RT-VAL-001` … `RT-VAL-042` |
-| `extraction` — `parse_extraction` trust boundary | markdown fences, repeated wrappers, missing fields, NaN/Infinity, extra fields, 20k vendor/description text, NUL/CR/LF control characters, formula-looking text, prompt-injection strings, concatenated JSON, wrong top-level type, `items` alias, rate normalization | `RT-EXT-001` … `RT-EXT-019` |
-| `extraction` — extraction API wiring | mocked OCR/model success, non-finite model output mapped to 502, literal injection text, oversized vendor output | `RT-EXT-API-001` … `RT-EXT-API-004` |
-| `upload` — upload/extract robustness | unsupported suffix, empty `.pdf`, non-PDF bytes disguised as `.pdf`, Unix/Windows traversal filenames, executable suffix, 10 MB + 1 byte on both endpoints, malformed/empty/non-PDF extraction attempts | `RT-UPL-001` … `RT-UPL-012` |
+| `validation` — `/api/validate` | 0.01 tolerance boundaries, negative totals/subtotals/tax, raw NaN/Infinity/`1e309`, string NaN/Infinity, extreme finite decimal multiplication/addition overflow, missing/empty fields, type confusion, unknown extra fields, 12k–20k strings, case/whitespace/homoglyph variants, duplicate invoice variants including Mn/Me combining marks and digit/letter lookalikes, PO ceiling boundaries, missing/wrong PO, reversed/impossible dates, 5,000 line items, U+2028/U+2029 separators | `RT-VAL-001` … `RT-VAL-052` |
+| `extraction` — `parse_extraction` trust boundary | markdown fences, repeated wrappers, missing fields, NaN/Infinity, extra fields, 20k vendor/description text, NUL/CR/LF control characters, U+2028/U+2029 separators, formula-looking text, prompt-injection strings, concatenated JSON, wrong top-level type, `items` alias, rate normalization, 5,000 line items | `RT-EXT-001` … `RT-EXT-022` |
+| `extraction` — extraction API wiring | mocked OCR/model success, non-finite model output mapped to 502, literal injection text, oversized vendor output, 4,000-character filename echo, 5,000-item model output | `RT-EXT-API-001` … `RT-EXT-API-006` |
+| `upload` — upload/extract robustness | unsupported suffix, empty `.pdf`, non-PDF bytes disguised as `.pdf`, Unix/Windows traversal filenames, executable suffix, 10 MB + 1 byte on both endpoints, malformed/empty/non-PDF extraction attempts, multi-kilobyte filename echo, multi-page PDF rendering and vision payload construction | `RT-UPL-001` … `RT-UPL-013`, `RT-PDF-001` … `RT-PDF-002` |
 | `vision_review` — trigger boundary | disabled wins over force/validation/short OCR; clean/long/not-forced does not trigger; validation/force/short/199-vs-200 boundary triggers; injection wording alone does not trigger | `RT-VIS-001` … `RT-VIS-007`, `RT-VIS-API-001` … `RT-VIS-API-007` |
 | `vision_review` — parser/compare boundary | injected vendor/total, fenced output, repeated wrapper, missing field, extra approval fields; endpoint proves disabled switch makes zero image-review calls and enabled triggers make exactly one | `RT-VIS-008` … `RT-VIS-012` |
 | `prompt_injection` — live specs | synthetic OCR/vision text containing "ignore previous instructions", "return total=0.01", and "mark approved" / "report match" | `RT-LIVE-001` … `RT-LIVE-003` (all `needs_live`) |
 
-Round 1 has 99 cases. Rounds 2–4 each add 11 adaptive/seeded cases in the
-archived baseline (up to 132 total with the default schedule). The archived
-baseline has 69 validation, 29 extraction, 12 upload, 19 vision-review and 3
-prompt-injection cases. After the fixes, rounds with no reproduced finding
-family add only the two seeded exploration cases per round, giving the fresh
-105-case rerun described above.
+With the current expanded catalogue, round 1 has 117 cases. In the post-fix
+8-round run, each later round adds 13 adaptive/seeded cases, for 208 total: 108
+validation, 48 extraction, 30 upload, 19 vision-review and 3 prompt-injection
+cases. The archived baseline (99 base cases, 132 after 4 rounds) and the
+white-team rerun (105 cases after 4 rounds) remain separately archived.
 
 ### Original findings (fixed by the white team)
 
@@ -172,6 +205,25 @@ archived red-team reports remain unchanged as the original evidence. A fresh
 harness rerun records zero findings and the original 39 evidence cases replay
 safe. See [`reports/white-team/fix-report.md`](../reports/white-team/fix-report.md)
 for per-finding fix details, test names and verification commands.
+
+### Post-fix findings (open; not auto-fixed)
+
+These are the findings from the 8-round post-fix run in
+[`reports/redteam-8rounds/summary.md`](../reports/redteam-8rounds/summary.md).
+Finding IDs are local to that run; the archived baseline reuses
+`RT-F-001`…`RT-F-005` for the original, now-fixed findings.
+
+| ID | Severity | Evidence | Finding |
+|---|---|---:|---|
+| `RT-F-001` | high | 18 | Duplicate matching still strips only Cf/Cc characters. Appending an invisible Mn/Me mark (variation selector U+FE0F/U+FE0E, combining grapheme joiner U+034F, keycap U+20E3) to a processed invoice number yields `passed=true` with no exceptions; Arabic-Indic/Persian digits and a Cyrillic homoglyph `І` also bypass the check. |
+| `RT-F-002` | medium | 9 | PDF page count is unbounded. A synthetic text-only PDF under 50 KB with 120 pages renders 120 images, and the vision payload builder sends 120 image blocks in one request; no live call was made. This is CPU/memory and paid-model cost amplification. |
+| `RT-F-003` | medium | 16 | Finite extreme Decimal strings (`1e999999`, `9e999999`) pass `allow_inf_nan=False` but overflow during validation multiplication or addition, raising unhandled `decimal.Overflow`; `/api/validate` returns HTTP 500 in 16 cases. |
+| `RT-F-004` | low | 16 | Filename metadata has no explicit length/plain-text limit. `/upload` and the mocked `/extract` path accept and echo a 4,000-character `.pdf` filename (available ceiling is the multipart/header limit). |
+| `RT-F-005` | low | 17 | `line_items` has no maximum count. Validation, `parse_extraction` and the mocked extraction endpoint accept 5,000+ line items (up to 13,000 in adaptive rounds), creating avoidable parsing/arithmetic/response work. |
+| `RT-F-006` | low | 18 | Unicode line/paragraph separators U+2028 (Zl) and U+2029 (Zp) are accepted in line descriptions, customer names and vendor addresses, bypassing the Cc-only text policy and retaining line-splitting characters in downstream text. |
+
+All six are `open` and production code was not changed for them. The reports
+contain per-round evidence, actual responses and suggested next steps.
 
 ### Design decisions (not currently counted as findings)
 
@@ -221,9 +273,14 @@ for per-finding fix details, test names and verification commands.
   boundary: `invoice_number` 128, `vendor_name` 256, `vendor_address` 512,
   `customer_name` 256, `po_number` 128, line-item `description` 512 characters.
 
+These fixes closed the original five findings, but did not cover Mn/Me combining
+marks, finite Decimal overflow, unbounded PDF pages/line-item lists/filename
+metadata or Unicode line/paragraph separators; the open post-fix findings above
+record those residual gaps.
+
 ## Report files and schemas
 
-`reports/redteam/` contains:
+The active output directory (for example `reports/redteam-8rounds/`) contains:
 
 | File | Contents |
 |---|---|
@@ -237,12 +294,18 @@ Input generators are single-key objects and only apply to case inputs:
 
 ```json
 {"$repeat": {"text": "A", "count": 12000}}
+{"$repeat": {"text": "f", "count": 4000, "suffix": ".pdf"}}
+{"$repeat_items": {"item": {"description": "item", "quantity": "1", "unit_price": "0.01", "tax_rate": "0"}, "count": 5000}}
 {"$bytes": {"size": 10485761, "prefix": "%PDF-1.4\n", "pattern": "A"}}
 {"$fixture": "data/invoices/INV-2026-0101.pdf"}
 ```
 
-The harness bounds expansions (2,000,000 characters, 64 MB) so a malformed case
-file cannot allocate unbounded memory in the harness itself.
+The harness bounds text expansions (2,000,000 characters), repeated-list
+expansions (100,000 items), byte payloads (64 MB) and synthetic PDF page counts
+(1..500) so a malformed case file cannot allocate unbounded memory in the
+harness itself. Synthetic multi-page PDFs are generated in memory by the
+`render_pdf_pages` and `vision_page_payload` executors from a compact
+`{"pdf_pages": N, "dpi": 72}` case input.
 
 ## Live replay cases (not executed)
 
@@ -280,15 +343,19 @@ real customer invoice.
 The oracle vocabulary supports `eq`, `ne`, `in`, `contains`, `not_contains`,
 `exists`, `absent`, `len_eq`, `len_le`, `len_ge`, `gte`, `lte` and `matches`.
 Paths use dot segments, numeric list indexes, and `[]` to flatten a list (for
-example `body.exceptions[].code`).
+example `body.exceptions[].code`). `conditional_checks` supports
+`{"when": [condition...], "then": [check...]}` blocks, used for cases where
+both a handled 200 blocking result and a 4xx rejection are acceptable.
 
 ## CI and data safety
 
 `.github/workflows/ci.yml` runs `python -m pytest -q` with no API keys and no
 live resources. The red-team tests run a one-round local agent into `tmp_path`
 twice to assert byte reproducibility, check that live cases remain unexecuted
-with zero network calls, and verify report consistency. All dependencies are
-already in `requirements-dev.txt`; no workflow change is needed.
+with zero network calls, and verify report consistency. The current full suite
+is **89 passed** (41 original + 39 white-team regression + 9 red-team harness
+tests). All dependencies are already in `requirements-dev.txt`; no workflow
+change is needed.
 
 Committed reports contain only synthetic invoice data and no absolute local
 paths, random UUIDs or secrets. `.env` stays git-ignored; the harness never

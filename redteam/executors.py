@@ -73,9 +73,9 @@ class ExecutionContext:
 def _response_actual(response: Any) -> dict[str, Any]:
     body: Any
     try:
-        body = compact(response.json())
+        body = response.json()
     except Exception:
-        body = compact(response.text)
+        body = response.text
     return {
         "status_code": response.status_code,
         "body": body,
@@ -127,6 +127,7 @@ def execute_upload_http(case: dict[str, Any], ctx: ExecutionContext) -> dict[str
     upload_dir = ctx.sandbox_dir / "uploads"
     _reset_upload_dir(upload_dir)
     request_input = case["input"]
+    filename = str(materialize(request_input["filename"]))
     content = materialize(request_input["content"])
     if not isinstance(content, (bytes, bytearray)):
         content = str(content).encode("utf-8")
@@ -138,7 +139,7 @@ def execute_upload_http(case: dict[str, Any], ctx: ExecutionContext) -> dict[str
             "/api/invoices/upload",
             files={
                 "file": (
-                    str(request_input["filename"]),
+                    filename,
                     bytes(content),
                     str(request_input.get("content_type", "application/pdf")),
                 )
@@ -171,6 +172,7 @@ def execute_upload_http(case: dict[str, Any], ctx: ExecutionContext) -> dict[str
 
 def execute_extract_http(case: dict[str, Any], ctx: ExecutionContext) -> dict[str, Any]:
     request_input = case["input"]
+    filename = str(materialize(request_input["filename"]))
     content = materialize(request_input["content"])
     if not isinstance(content, (bytes, bytearray)):
         content = str(content).encode("utf-8")
@@ -208,7 +210,7 @@ def execute_extract_http(case: dict[str, Any], ctx: ExecutionContext) -> dict[st
                     "/api/invoices/extract",
                     files={
                         "file": (
-                            str(request_input["filename"]),
+                            filename,
                             bytes(content),
                             str(request_input.get("content_type", "application/pdf")),
                         )
@@ -221,7 +223,7 @@ def execute_extract_http(case: dict[str, Any], ctx: ExecutionContext) -> dict[st
                 "/api/invoices/extract",
                 files={
                     "file": (
-                        str(request_input["filename"]),
+                        filename,
                         bytes(content),
                         str(request_input.get("content_type", "application/pdf")),
                     )
@@ -241,7 +243,7 @@ def execute_parse_extraction(case: dict[str, Any], ctx: ExecutionContext) -> dic
         raw = json.dumps(materialize(request_input["payload"]))
     try:
         invoice = extraction.parse_extraction(raw)
-        returned = compact(invoice.model_dump(mode="json"))
+        returned = invoice.model_dump(mode="json")
         return {"raised": None, "returned": returned}
     except Exception as exc:
         return {
@@ -310,6 +312,7 @@ def execute_vision_compare(case: dict[str, Any], ctx: ExecutionContext) -> dict[
 
 def execute_vision_endpoint(case: dict[str, Any], ctx: ExecutionContext) -> dict[str, Any]:
     request_input = case["input"]
+    filename = str(materialize(request_input["filename"]))
     content = materialize(request_input["content"])
     if not isinstance(content, (bytes, bytearray)):
         content = str(content).encode("utf-8")
@@ -370,7 +373,7 @@ def execute_vision_endpoint(case: dict[str, Any], ctx: ExecutionContext) -> dict
             path,
             files={
                 "file": (
-                    str(request_input["filename"]),
+                    filename,
                     bytes(content),
                     str(request_input.get("content_type", "application/pdf")),
                 )
@@ -382,6 +385,90 @@ def execute_vision_endpoint(case: dict[str, Any], ctx: ExecutionContext) -> dict
         "vision_bytes_sent_to_mock": [call["bytes"] for call in calls],
     }
     return actual
+
+
+def _make_synthetic_pdf(page_count: int) -> bytes:
+    """Create a deterministic text-only PDF in memory for page-count cases."""
+    if not 1 <= page_count <= 500:
+        raise ValueError("synthetic PDF page count is outside the harness safety bound (1..500)")
+    import pymupdf
+
+    document = pymupdf.open()
+    try:
+        for index in range(page_count):
+            page = document.new_page(width=595, height=842)
+            page.insert_text(
+                (72, 72),
+                f"Synthetic red-team invoice page {index + 1} of {page_count}",
+            )
+        return document.tobytes()
+    finally:
+        document.close()
+
+
+def execute_render_pdf_pages(case: dict[str, Any], ctx: ExecutionContext) -> dict[str, Any]:
+    request_input = case["input"]
+    page_count = int(request_input["pdf_pages"])
+    dpi = int(request_input.get("dpi", 72))
+    try:
+        pdf_bytes = _make_synthetic_pdf(page_count)
+        images = extraction.render_pdf_pages(pdf_bytes, dpi=dpi)
+        return {
+            "raised": None,
+            "returned": {"page_count": len(images), "dpi": dpi},
+        }
+    except Exception as exc:
+        return {
+            "raised": {"type": type(exc).__name__, "message": compact(str(exc), max_string=240)},
+            "returned": None,
+        }
+
+
+def execute_vision_page_payload(case: dict[str, Any], ctx: ExecutionContext) -> dict[str, Any]:
+    request_input = case["input"]
+    page_count = int(request_input["pdf_pages"])
+    dpi = int(request_input.get("dpi", 72))
+    captured: dict[str, int] = {"image_blocks": 0}
+
+    def fake_post(payload: dict[str, Any], headers: dict[str, str], url: str) -> dict[str, Any]:
+        blocks = payload["messages"][0]["content"]
+        captured["image_blocks"] = sum(
+            1
+            for block in blocks
+            if isinstance(block, dict) and block.get("type") == "image_url"
+        )
+        return {"choices": [{"message": {"content": "{}"}}]}
+
+    try:
+        pdf_bytes = _make_synthetic_pdf(page_count)
+        images = extraction.render_pdf_pages(pdf_bytes, dpi=dpi)
+        with (
+            patch.object(
+                vision_review,
+                "settings",
+                dataclasses.replace(
+                    vision_review.settings,
+                    deepseek_api_key="harness-placeholder-not-a-real-key",
+                    vision_model="mock-vision",
+                    vision_min_ocr_chars=200,
+                ),
+            ),
+            patch.object(vision_review, "post_chat_completion", side_effect=fake_post),
+        ):
+            vision_review._call_deepseek_vision(images)
+        return {
+            "raised": None,
+            "returned": {
+                "page_count": len(images),
+                "image_blocks": captured["image_blocks"],
+                "dpi": dpi,
+            },
+        }
+    except Exception as exc:
+        return {
+            "raised": {"type": type(exc).__name__, "message": compact(str(exc), max_string=240)},
+            "returned": None,
+        }
 
 
 def execute_live_case(case: dict[str, Any], ctx: ExecutionContext) -> dict[str, Any]:
@@ -406,6 +493,8 @@ EXECUTORS: dict[str, Callable[[dict[str, Any], ExecutionContext], dict[str, Any]
     "vision_trigger": execute_vision_trigger,
     "vision_compare": execute_vision_compare,
     "vision_endpoint": execute_vision_endpoint,
+    "render_pdf_pages": execute_render_pdf_pages,
+    "vision_page_payload": execute_vision_page_payload,
     "live_case": execute_live_case,
 }
 

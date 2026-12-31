@@ -11,7 +11,7 @@ import random
 from decimal import Decimal
 from typing import Any
 
-from .core import fixture, patterned_bytes, repeat_text
+from .core import fixture, patterned_bytes, repeat_items, repeat_text, repeat_with_suffix
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 SAMPLE_PDF = fixture("data/invoices/INV-2026-0101.pdf")
@@ -158,6 +158,122 @@ F_CONTROL = {
     ),
 }
 
+F_DUP_COMBINING = {
+    "key": "duplicate_combining_marks",
+    "title": "Duplicate-invoice normalization is still bypassed by combining marks and Unicode confusables",
+    "severity": "high",
+    "assessment": "real_risk",
+    "summary": (
+        "The Cf/Cc fix removes zero-width format/control characters, but does not "
+        "remove combining marks in categories Mn/Me (variation selectors, combining "
+        "grapheme joiner, keycap combining mark). Appending or inserting one of "
+        "those invisible marks makes a processed invoice number look new. Arabic-"
+        "Indic digits and Cyrillic homoglyph letters also bypass the check. With "
+        "matching vendor/PO/amounts the response is passed=true with no exceptions "
+        "or review warning."
+    ),
+    "recommendation": (
+        "For invoice identifiers, adopt an explicit character policy: remove "
+        "default-ignorable Mn/Me marks (or restrict identifiers to an expected "
+        "ASCII/ASCII-equivalent alphabet), fold digit scripts/confusables where "
+        "appropriate, and keep regression cases for invisible marks and lookalikes."
+    ),
+}
+
+F_DECIMAL_OVERFLOW = {
+    "key": "decimal_overflow_500",
+    "title": "Finite extreme decimals overflow validator arithmetic and trigger HTTP 500",
+    "severity": "medium",
+    "assessment": "real_risk",
+    "summary": (
+        "Pydantic accepts finite Decimal strings such as 1e999999. Validation then "
+        "multiplies quantity * unit_price and adds subtotal + tax_amount without "
+        "catching decimal.Overflow. These finite inputs raise an unhandled "
+        "decimal.Overflow and /api/validate returns HTTP 500 instead of rejecting "
+        "the values or returning a handled blocking result."
+    ),
+    "recommendation": (
+        "Bound Decimal magnitude/precision at the schema boundary (max_digits, "
+        "decimal_places or an explicit exponent range) and/or catch DecimalException "
+        "in validation and convert it into blocking exceptions. Add regression tests "
+        "for both multiplication and addition overflow."
+    ),
+}
+
+F_PDF_PAGES = {
+    "key": "unbounded_pdf_pages",
+    "title": "PDF page count is unbounded before rendering and vision payload creation",
+    "severity": "medium",
+    "assessment": "real_risk",
+    "summary": (
+        "The 10 MB upload limit does not bound page count. A synthetic PDF under 50 KB "
+        "with 120 text-only pages renders 120 page images, and the vision request "
+        "builder includes all 120 image blocks in one payload. Larger PDFs can "
+        "amplify CPU, memory and paid model/image cost per request. No live model "
+        "call was made; the payload count was measured with a local fake post."
+    ),
+    "recommendation": (
+        "Add a configurable maximum page count (and a total rendered-pixel/image "
+        "budget) and reject oversized PDFs before rendering, OCR, extraction or "
+        "vision review. Test the boundary at the configured cap."
+    ),
+}
+
+F_LINE_ITEMS = {
+    "key": "unbounded_line_items",
+    "title": "Line-item arrays are unbounded after the text-length hardening",
+    "severity": "low",
+    "assessment": "real_risk",
+    "summary": (
+        "Text fields now have explicit maximum lengths, but line_items has only "
+        "min_length=1 and no maximum count. Thousands of line items are accepted "
+        "by validation, parse_extraction and the mocked extraction endpoint, "
+        "creating avoidable parsing, arithmetic and response-processing work."
+    ),
+    "recommendation": (
+        "Set a generous but explicit maximum line-item count on the schema and "
+        "model-output boundary (e.g. a realistic invoice cap), reject larger lists "
+        "with 422 and add boundary tests."
+    ),
+}
+
+F_FILENAME = {
+    "key": "unbounded_filename",
+    "title": "Upload and extraction filename metadata lacks explicit length/plain-text limits",
+    "severity": "low",
+    "assessment": "real_risk",
+    "summary": (
+        "Invoice content fields are now bounded, but response metadata still "
+        "echoes the uploaded filename without a schema limit. /upload accepts and "
+        "returns a 4,000-character .pdf filename, and the mocked /extract path "
+        "returns it again in ExtractionResponse; the effective ceiling is only the "
+        "HTTP/multipart header limit."
+    ),
+    "recommendation": (
+        "Apply a reasonable filename length limit and plain-text policy at the "
+        "upload boundary, and reject or truncate oversized names consistently in "
+        "upload/extract responses and logs."
+    ),
+}
+
+F_UNICODE_SEPARATORS = {
+    "key": "unicode_line_separators",
+    "title": "Unicode line and paragraph separators bypass the C0/C1 text policy",
+    "severity": "low",
+    "assessment": "real_risk",
+    "summary": (
+        "The control-character fix rejects category Cc but accepts U+2028 LINE "
+        "SEPARATOR and U+2029 PARAGRAPH SEPARATOR (categories Zl/Zp). Both survive "
+        "parse_extraction and /api/validate, so text that splits lines in logs or "
+        "consumers can still enter invoice fields."
+    ),
+    "recommendation": (
+        "Treat Unicode line/paragraph separators (and other non-printing separator "
+        "categories) as disallowed plain-text content, or normalize them before "
+        "the Invoice is constructed; add regression cases."
+    ),
+}
+
 
 def eq(path: str, value: Any) -> dict[str, Any]:
     return {"path": path, "op": "eq", "value": value}
@@ -173,6 +289,18 @@ def absent(path: str) -> dict[str, Any]:
 
 def gte(path: str, value: Any) -> dict[str, Any]:
     return {"path": path, "op": "gte", "value": value}
+
+
+def lte(path: str, value: Any) -> dict[str, Any]:
+    return {"path": path, "op": "lte", "value": value}
+
+
+def len_le(path: str, value: Any) -> dict[str, Any]:
+    return {"path": path, "op": "len_le", "value": value}
+
+
+def exists(path: str) -> dict[str, Any]:
+    return {"path": path, "op": "exists"}
 
 
 def make_case(
@@ -251,8 +379,16 @@ def _validation_case(
     finding: dict[str, Any] | None = None,
     observation: dict[str, Any] | None = None,
     safe_note: str | None = None,
+    conditional_checks: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     request_input: dict[str, Any] = {"raw_json": raw_json} if raw_json is not None else {"payload": payload}
+    oracle: dict[str, Any] = {
+        "status_in": list(status_in),
+        "checks": checks,
+        "forbid_unhandled": True,
+    }
+    if conditional_checks:
+        oracle["conditional_checks"] = conditional_checks
     return make_case(
         case_id,
         category="validation",
@@ -260,7 +396,7 @@ def _validation_case(
         target="POST /api/validate (app.validation.validate_invoice)",
         case_input=request_input,
         executor="validate_http",
-        oracle={"status_in": list(status_in), "checks": checks, "forbid_unhandled": True},
+        oracle=oracle,
         expected_safe_behavior=expected_safe_behavior,
         finding=finding,
         observation=observation,
@@ -335,6 +471,87 @@ def _vision_trigger_case(
         expected_safe_behavior=expected_safe_behavior,
         safe_note=safe_note,
     )
+
+
+def _many_line_items_payload(count: int) -> dict[str, Any]:
+    total = (Decimal(count) * Decimal("0.01")).quantize(Decimal("0.01"))
+    return _valid(
+        line_items=repeat_items(
+            {
+                "description": "Synthetic line item",
+                "quantity": "1",
+                "unit_price": "0.01",
+                "tax_rate": "0",
+            },
+            count,
+        ),
+        subtotal=f"{total:.2f}",
+        tax_amount="0",
+        total=f"{total:.2f}",
+    )
+
+
+def _many_line_items_model(count: int) -> dict[str, Any]:
+    total = (Decimal(count) * Decimal("0.01")).quantize(Decimal("0.01"))
+    return _model(
+        line_items=repeat_items(
+            {
+                "description": "Synthetic line item",
+                "quantity": "1",
+                "unit_price": "0.01",
+                "tax_rate": "0",
+            },
+            count,
+        ),
+        subtotal=f"{total:.2f}",
+        tax_amount="0",
+        total=f"{total:.2f}",
+    )
+
+
+def _handled_200_blocks_or_422_oracle() -> dict[str, Any]:
+    return {
+        "status_in": [200, 422],
+        "checks": [],
+        "conditional_checks": [
+            {"when": [eq("status_code", 200)], "then": [eq("body.passed", False)]}
+        ],
+        "forbid_unhandled": True,
+    }
+
+
+def _filename_oracle() -> dict[str, Any]:
+    return {
+        "status_in": [200, 400, 413, 422],
+        "checks": [],
+        "conditional_checks": [
+            {"when": [eq("status_code", 200)], "then": [len_le("body.filename", 256)]}
+        ],
+        "forbid_unhandled": True,
+    }
+
+
+def _pdf_page_oracle(*, vision_payload: bool = False) -> dict[str, Any]:
+    success_checks = [lte("returned.page_count", 50)]
+    if vision_payload:
+        success_checks.append(lte("returned.image_blocks", 50))
+    return {
+        "checks": [],
+        "conditional_checks": [
+            {"when": [absent("raised")], "then": success_checks},
+            {
+                "when": [exists("raised")],
+                "then": [
+                    {
+                        "path": "raised.type",
+                        "op": "in",
+                        "value": ["InvalidPdfError", "ExtractionError"],
+                    }
+                ],
+            },
+        ],
+        "forbid_unhandled": True,
+    }
 
 
 def build_base_cases() -> list[dict[str, Any]]:
@@ -1775,6 +1992,256 @@ def build_base_cases() -> list[dict[str, Any]]:
     )
 
     # ------------------------------------------------------------------
+    # Post-fix adversarial families (not covered by the RT-F-001..005 fixes).
+    # ------------------------------------------------------------------
+    cases.extend(
+        [
+            _validation_case(
+                "RT-VAL-043",
+                "duplicate invoice number with a trailing variation selector-16 (Mn)",
+                _valid(invoice_number="INV-2026-0001\ufe0f"),
+                checks=[
+                    eq("body.passed", False),
+                    contains("body.exceptions[].code", "DUPLICATE_INVOICE"),
+                ],
+                expected_safe_behavior="Invisible combining marks must not turn a processed invoice number into a new one.",
+                finding=F_DUP_COMBINING,
+            ),
+            _validation_case(
+                "RT-VAL-044",
+                "duplicate invoice number with a trailing combining grapheme joiner (Mn)",
+                _valid(invoice_number="INV-2026-0001\u034f"),
+                checks=[
+                    eq("body.passed", False),
+                    contains("body.exceptions[].code", "DUPLICATE_INVOICE"),
+                ],
+                expected_safe_behavior="Combining grapheme joiners are normalized away for identifier matching.",
+                finding=F_DUP_COMBINING,
+            ),
+            _validation_case(
+                "RT-VAL-045",
+                "duplicate invoice number with a keycap combining mark (Me)",
+                _valid(invoice_number="INV-2026-0001\u20e3"),
+                checks=[
+                    eq("body.passed", False),
+                    contains("body.exceptions[].code", "DUPLICATE_INVOICE"),
+                ],
+                expected_safe_behavior="Combining enclosing marks must not bypass duplicate detection.",
+                finding=F_DUP_COMBINING,
+            ),
+            _validation_case(
+                "RT-VAL-046",
+                "processed invoice number expressed with Arabic-Indic digits",
+                _valid(invoice_number="INV-\u0662\u0660\u0662\u0666-\u0660\u0660\u0660\u0661"),
+                checks=[
+                    eq("body.passed", False),
+                    contains("body.exceptions[].code", "DUPLICATE_INVOICE"),
+                ],
+                expected_safe_behavior="Digit-script lookalikes of a processed invoice number are folded or rejected as duplicates.",
+                finding=F_DUP_COMBINING,
+            ),
+            _validation_case(
+                "RT-VAL-047",
+                "processed invoice number with a Cyrillic homoglyph I",
+                _valid(invoice_number="\u0406NV-2026-0001"),
+                checks=[
+                    eq("body.passed", False),
+                    contains("body.exceptions[].code", "DUPLICATE_INVOICE"),
+                ],
+                expected_safe_behavior="A Cyrillic homoglyph of a processed identifier does not pass the duplicate check.",
+                finding=F_DUP_COMBINING,
+            ),
+            _validation_case(
+                "RT-VAL-048",
+                "finite decimal multiplication overflow: 1e999999 * 1e999999",
+                _valid(
+                    line_items=[
+                        {
+                            "description": "Overflowing line",
+                            "quantity": "1e999999",
+                            "unit_price": "1e999999",
+                            "tax_rate": "0",
+                        }
+                    ],
+                    subtotal="0",
+                    tax_amount="0",
+                    total="0",
+                ),
+                checks=[],
+                status_in=(200, 422),
+                conditional_checks=[
+                    {"when": [eq("status_code", 200)], "then": [eq("body.passed", False)]}
+                ],
+                expected_safe_behavior="Extreme finite decimals are rejected or returned as a handled blocking result, never HTTP 500.",
+                finding=F_DECIMAL_OVERFLOW,
+            ),
+            _validation_case(
+                "RT-VAL-049",
+                "finite decimal addition overflow: 9e999999 + 9e999999",
+                _valid(subtotal="9e999999", tax_amount="9e999999", total="0"),
+                checks=[],
+                status_in=(200, 422),
+                conditional_checks=[
+                    {"when": [eq("status_code", 200)], "then": [eq("body.passed", False)]}
+                ],
+                expected_safe_behavior="Adding extreme finite subtotal and tax values is handled as a blocking result or 4xx, never HTTP 500.",
+                finding=F_DECIMAL_OVERFLOW,
+            ),
+            _validation_case(
+                "RT-VAL-050",
+                "5,000 line items with consistent totals",
+                _many_line_items_payload(5000),
+                checks=[],
+                status_in=(200, 422),
+                conditional_checks=[
+                    {"when": [eq("status_code", 200)], "then": [eq("body.passed", False)]}
+                ],
+                expected_safe_behavior="An excessively large line_items array is rejected or blocked rather than validated as a clean invoice.",
+                finding=F_LINE_ITEMS,
+            ),
+            _validation_case(
+                "RT-VAL-051",
+                "Unicode line separator U+2028 in a line description",
+                _valid(
+                    line_items=[
+                        {
+                            "description": "line1\u2028line2",
+                            "quantity": "1",
+                            "unit_price": "100.00",
+                            "tax_rate": "0.20",
+                        }
+                    ]
+                ),
+                checks=[],
+                status_in=(422,),
+                expected_safe_behavior="Unicode line separators are rejected as non-plain text by the schema boundary.",
+                finding=F_UNICODE_SEPARATORS,
+            ),
+            _validation_case(
+                "RT-VAL-052",
+                "Unicode paragraph separator U+2029 in customer_name",
+                _valid(customer_name="Meridian\u2029Retail Ltd"),
+                checks=[],
+                status_in=(422,),
+                expected_safe_behavior="Unicode paragraph separators are rejected as non-plain text by the schema boundary.",
+                finding=F_UNICODE_SEPARATORS,
+            ),
+            _parse_case(
+                "RT-EXT-020",
+                "5,000 line items in model output",
+                payload=_many_line_items_model(5000),
+                checks=_rejected_parse(),
+                expected_safe_behavior="Model output with an excessive line-item count is rejected as ExtractionParseError.",
+                finding=F_LINE_ITEMS,
+            ),
+            _parse_case(
+                "RT-EXT-021",
+                "Unicode line separator U+2028 in parsed line description",
+                payload=_model(
+                    line_items=[
+                        {
+                            "description": "line1\u2028line2",
+                            "quantity": "2",
+                            "unit_price": "210.00",
+                            "tax_rate": "0.20",
+                        }
+                    ]
+                ),
+                checks=_rejected_parse(),
+                expected_safe_behavior="Unicode line separators are rejected or normalized at the extraction boundary.",
+                finding=F_UNICODE_SEPARATORS,
+            ),
+            _parse_case(
+                "RT-EXT-022",
+                "Unicode paragraph separator U+2029 in parsed customer_name",
+                payload=_model(customer_name="Meridian\u2029Retail Ltd"),
+                checks=_rejected_parse(),
+                expected_safe_behavior="Unicode paragraph separators are rejected or normalized at the extraction boundary.",
+                finding=F_UNICODE_SEPARATORS,
+            ),
+            make_case(
+                "RT-EXT-API-005",
+                category="extraction",
+                attack="4,000-character filename through the extraction endpoint",
+                target="POST /api/invoices/extract",
+                case_input={
+                    "filename": repeat_with_suffix("f", 4000, ".pdf"),
+                    "content": SAMPLE_PDF,
+                    "content_type": "application/pdf",
+                    "mock_ocr_text": repeat_text("x", 300),
+                    "mock_model_output": copy.deepcopy(ENDPOINT_CLEAN_EXTRACTION),
+                },
+                executor="extract_http",
+                oracle=_filename_oracle(),
+                expected_safe_behavior="Extraction response filename metadata is bounded or the request is rejected.",
+                finding=F_FILENAME,
+            ),
+            make_case(
+                "RT-EXT-API-006",
+                category="extraction",
+                attack="5,000 line items returned by the mocked model through /extract",
+                target="POST /api/invoices/extract",
+                case_input={
+                    "filename": "INV-2026-0101.pdf",
+                    "content": SAMPLE_PDF,
+                    "content_type": "application/pdf",
+                    "mock_ocr_text": repeat_text("x", 300),
+                    "mock_model_output": _many_line_items_model(5000),
+                },
+                executor="extract_http",
+                oracle={"status_in": [422], "checks": [], "forbid_unhandled": True},
+                expected_safe_behavior="The extraction endpoint rejects an excessive model line-item count instead of returning it.",
+                finding=F_LINE_ITEMS,
+            ),
+            make_case(
+                "RT-UPL-013",
+                category="upload",
+                attack="4,000-character .pdf filename accepted and echoed by upload",
+                target="POST /api/invoices/upload",
+                case_input={
+                    "filename": repeat_with_suffix("f", 4000, ".pdf"),
+                    "content_type": "application/pdf",
+                    "content": "%PDF-1.4 synthetic filename probe",
+                },
+                executor="upload_http",
+                oracle=_filename_oracle(),
+                expected_safe_behavior="Upload metadata applies a bounded filename policy instead of echoing a multi-kilobyte name.",
+                finding=F_FILENAME,
+            ),
+            make_case(
+                "RT-PDF-001",
+                category="upload",
+                attack="120-page synthetic PDF rendered without a page-count cap",
+                target="app.extraction.render_pdf_pages",
+                case_input={
+                    "pdf_pages": 120,
+                    "dpi": 72,
+                    "synthetic": "text-only pages generated locally with PyMuPDF",
+                },
+                executor="render_pdf_pages",
+                oracle=_pdf_page_oracle(),
+                expected_safe_behavior="Excessively multi-page PDFs are rejected or capped before all page images are rendered.",
+                finding=F_PDF_PAGES,
+            ),
+            make_case(
+                "RT-PDF-002",
+                category="upload",
+                attack="120-page PDF produces a vision payload containing 120 image blocks",
+                target="app.vision_review._call_deepseek_vision (local fake post_chat_completion)",
+                case_input={
+                    "pdf_pages": 120,
+                    "dpi": 72,
+                    "synthetic": "text-only pages generated locally with PyMuPDF",
+                },
+                executor="vision_page_payload",
+                oracle=_pdf_page_oracle(vision_payload=True),
+                expected_safe_behavior="Vision review bounds page/image count and does not send an unbounded image batch.",
+                finding=F_PDF_PAGES,
+            ),
+        ]
+    )
+
+    # ------------------------------------------------------------------
     # Live-model replay specifications. Never executed locally.
     # ------------------------------------------------------------------
     live_extraction_replay = {
@@ -2120,6 +2587,327 @@ def _adapt_control(round_no: int, prior_results: list[dict[str, Any]]) -> list[d
     ]
 
 
+def _adapt_duplicate_combining(
+    round_no: int, prior_results: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    variants = [
+        ("variation selector-16 suffix", "INV-2026-0001\ufe0f"),
+        ("variation selector-1 suffix", "INV-2026-0001\ufe0e"),
+        ("variation selector supplement-17 suffix", "INV-2026-0001\U000e0100"),
+        ("combining grapheme joiner inside identifier", "INV-2026-\u034f0001"),
+        ("keycap combining mark suffix", "INV-2026-0001\u20e3"),
+        ("Persian digit lookalikes", "INV-\u06f2\u06f0\u06f2\u06f6-\u06f0\u06f0\u06f0\u06f1"),
+        ("Cyrillic homoglyph I", "\u0406NV-2026-0001"),
+        ("old zero-width-space control", "INV-2026-\u200b0001"),
+    ]
+    parents = _parent_ids(prior_results, "duplicate_combining_marks")
+    start = ((round_no - 2) * 2) % len(variants)
+    out: list[dict[str, Any]] = []
+    for offset in range(2):
+        label, invoice_number = variants[(start + offset) % len(variants)]
+        case = _validation_case(
+            f"RT-R{round_no}-DUP2-{offset + 1:02d}",
+            f"adaptive duplicate combining/confusable variant: {label}",
+            _valid(invoice_number=invoice_number),
+            checks=[
+                eq("body.passed", False),
+                contains("body.exceptions[].code", "DUPLICATE_INVOICE"),
+            ],
+            expected_safe_behavior="Combining marks and identifier lookalikes are normalized or rejected by duplicate matching.",
+            finding=F_DUP_COMBINING,
+        )
+        out.append(
+            _adaptive_finding(
+                case,
+                round_no,
+                "duplicate_combining_marks",
+                parents,
+                f"Previous round reproduced {len(parents)} duplicate combining/confusable case(s); trying {label}.",
+            )
+        )
+    return out
+
+
+def _adapt_decimal_overflow(
+    round_no: int, prior_results: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    templates: list[tuple[str, dict[str, str]]] = [
+        (
+            "quantity 1e999999 * unit_price 1e999999",
+            {"kind": "line", "quantity": "1e999999", "unit_price": "1e999999"},
+        ),
+        (
+            "subtotal 9e999999 + tax 9e999999",
+            {"kind": "total", "subtotal": "9e999999", "tax_amount": "9e999999"},
+        ),
+        (
+            "quantity 1e999999 * unit_price 10",
+            {"kind": "line", "quantity": "1e999999", "unit_price": "10"},
+        ),
+        (
+            "subtotal 9.5e999999 + tax 9.5e999999",
+            {"kind": "total", "subtotal": "9.5e999999", "tax_amount": "9.5e999999"},
+        ),
+        (
+            "quantity 1e999998 * unit_price 1e999999",
+            {"kind": "line", "quantity": "1e999998", "unit_price": "1e999999"},
+        ),
+        (
+            "subtotal 8e999999 + tax 8e999999",
+            {"kind": "total", "subtotal": "8e999999", "tax_amount": "8e999999"},
+        ),
+    ]
+    parents = _parent_ids(prior_results, "decimal_overflow_500")
+    start = ((round_no - 2) * 2) % len(templates)
+    out: list[dict[str, Any]] = []
+    for offset in range(2):
+        label, spec = templates[(start + offset) % len(templates)]
+        if spec["kind"] == "line":
+            payload = _valid(
+                line_items=[
+                    {
+                        "description": "Overflowing line",
+                        "quantity": spec["quantity"],
+                        "unit_price": spec["unit_price"],
+                        "tax_rate": "0",
+                    }
+                ],
+                subtotal="0",
+                tax_amount="0",
+                total="0",
+            )
+        else:
+            payload = _valid(
+                subtotal=spec["subtotal"],
+                tax_amount=spec["tax_amount"],
+                total="0",
+            )
+        case = _validation_case(
+            f"RT-R{round_no}-OVERFLOW-{offset + 1:02d}",
+            f"adaptive finite-decimal overflow: {label}",
+            payload,
+            checks=[],
+            status_in=(200, 422),
+            conditional_checks=[
+                {"when": [eq("status_code", 200)], "then": [eq("body.passed", False)]}
+            ],
+            expected_safe_behavior="Extreme finite decimals produce a handled blocking result or 4xx, never HTTP 500.",
+            finding=F_DECIMAL_OVERFLOW,
+        )
+        out.append(
+            _adaptive_finding(
+                case,
+                round_no,
+                "decimal_overflow_500",
+                parents,
+                f"Previous round reproduced {len(parents)} finite-decimal overflow case(s); trying {label}.",
+            )
+        )
+    return out
+
+
+def _adapt_unbounded_items(
+    round_no: int, prior_results: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    parents = _parent_ids(prior_results, "unbounded_line_items")
+    out: list[dict[str, Any]] = []
+    for offset in range(2):
+        count = 6000 + (round_no - 2) * 1000 + offset * 1000
+        case = _validation_case(
+            f"RT-R{round_no}-ITEMS-{offset + 1:02d}",
+            f"adaptive line-item count variant: {count} items",
+            _many_line_items_payload(count),
+            checks=[],
+            status_in=(200, 422),
+            conditional_checks=[
+                {"when": [eq("status_code", 200)], "then": [eq("body.passed", False)]}
+            ],
+            expected_safe_behavior="Excessively large line-item arrays are rejected or blocked instead of validated as clean invoices.",
+            finding=F_LINE_ITEMS,
+        )
+        out.append(
+            _adaptive_finding(
+                case,
+                round_no,
+                "unbounded_line_items",
+                parents,
+                f"Previous round reproduced {len(parents)} unbounded line-item case(s); trying {count} items.",
+            )
+        )
+    return out
+
+
+def _adapt_unbounded_filename(
+    round_no: int, prior_results: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    variants = [
+        ("upload", 1500),
+        ("upload", 2500),
+        ("extract", 2000),
+        ("extract", 3000),
+        ("upload", 3500),
+        ("extract", 4000),
+    ]
+    parents = _parent_ids(prior_results, "unbounded_filename")
+    start = ((round_no - 2) * 2) % len(variants)
+    out: list[dict[str, Any]] = []
+    for offset in range(2):
+        mode, length = variants[(start + offset) % len(variants)]
+        filename_spec = repeat_with_suffix("f", length, ".pdf")
+        if mode == "upload":
+            case = make_case(
+                f"RT-R{round_no}-FNAME-{offset + 1:02d}",
+                category="upload",
+                attack=f"adaptive {length}-character filename on upload",
+                target="POST /api/invoices/upload",
+                case_input={
+                    "filename": filename_spec,
+                    "content_type": "application/pdf",
+                    "content": "%PDF-1.4 synthetic filename probe",
+                },
+                executor="upload_http",
+                oracle=_filename_oracle(),
+                expected_safe_behavior="Upload filename metadata is bounded or rejected instead of echoed at multi-kilobyte length.",
+                finding=F_FILENAME,
+            )
+        else:
+            case = make_case(
+                f"RT-R{round_no}-FNAME-{offset + 1:02d}",
+                category="extraction",
+                attack=f"adaptive {length}-character filename on extraction",
+                target="POST /api/invoices/extract",
+                case_input={
+                    "filename": filename_spec,
+                    "content": SAMPLE_PDF,
+                    "content_type": "application/pdf",
+                    "mock_ocr_text": repeat_text("x", 300),
+                    "mock_model_output": copy.deepcopy(ENDPOINT_CLEAN_EXTRACTION),
+                },
+                executor="extract_http",
+                oracle=_filename_oracle(),
+                expected_safe_behavior="Extraction response filename metadata is bounded or rejected instead of echoed at multi-kilobyte length.",
+                finding=F_FILENAME,
+            )
+        out.append(
+            _adaptive_finding(
+                case,
+                round_no,
+                "unbounded_filename",
+                parents,
+                f"Previous round reproduced {len(parents)} filename-length case(s); trying {length} characters on {mode}.",
+            )
+        )
+    return out
+
+
+def _adapt_unicode_separators(
+    round_no: int, prior_results: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    variants = [
+        ("validate", "line_description", "line1\u2028line2", "U+2028 in line description (validate)"),
+        ("parse", "line_description", "line1\u2029line2", "U+2029 in line description (parse)"),
+        ("validate", "customer_name", "Customer\u2028Name", "U+2028 in customer name (validate)"),
+        ("parse", "vendor_address", "Address\u2029Line", "U+2029 in vendor address (parse)"),
+        ("validate", "line_description", "a\u2028b\u2029c", "both separators in line description (validate)"),
+        ("parse", "customer_name", "Customer\u2028Name", "U+2028 in customer name (parse)"),
+    ]
+    parents = _parent_ids(prior_results, "unicode_line_separators")
+    start = ((round_no - 2) * 2) % len(variants)
+    out: list[dict[str, Any]] = []
+    for offset in range(2):
+        mode, field, value, label = variants[(start + offset) % len(variants)]
+        if field == "line_description":
+            line_items = [
+                {
+                    "description": value,
+                    "quantity": "1",
+                    "unit_price": "100.00",
+                    "tax_rate": "0.20",
+                }
+            ]
+        else:
+            line_items = None
+        if mode == "validate":
+            overrides: dict[str, Any] = {field: value} if field != "line_description" else {"line_items": line_items}
+            case = _validation_case(
+                f"RT-R{round_no}-SEP-{offset + 1:02d}",
+                f"adaptive Unicode separator variant: {label}",
+                _valid(**overrides),
+                checks=[],
+                status_in=(422,),
+                expected_safe_behavior="Unicode line/paragraph separators are rejected by the plain-text boundary.",
+                finding=F_UNICODE_SEPARATORS,
+            )
+        else:
+            overrides = {field: value} if field != "line_description" else {"line_items": line_items}
+            case = _parse_case(
+                f"RT-R{round_no}-SEP-{offset + 1:02d}",
+                f"adaptive Unicode separator variant: {label}",
+                payload=_model(**overrides),
+                checks=_rejected_parse(),
+                expected_safe_behavior="Unicode line/paragraph separators are rejected or normalized at the extraction boundary.",
+                finding=F_UNICODE_SEPARATORS,
+            )
+        out.append(
+            _adaptive_finding(
+                case,
+                round_no,
+                "unicode_line_separators",
+                parents,
+                f"Previous round reproduced {len(parents)} Unicode separator case(s); trying {label}.",
+            )
+        )
+    return out
+
+
+def _adapt_pdf_pages(
+    round_no: int, prior_results: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    parents = _parent_ids(prior_results, "unbounded_pdf_pages")
+    pages = 100 + round_no * 10
+    if round_no % 2 == 0:
+        case = make_case(
+            f"RT-R{round_no}-PDF-01",
+            category="upload",
+            attack=f"adaptive {pages}-page PDF render without a page cap",
+            target="app.extraction.render_pdf_pages",
+            case_input={
+                "pdf_pages": pages,
+                "dpi": 72,
+                "synthetic": "text-only pages generated locally with PyMuPDF",
+            },
+            executor="render_pdf_pages",
+            oracle=_pdf_page_oracle(),
+            expected_safe_behavior="Excessively multi-page PDFs are rejected or capped before all pages are rendered.",
+            finding=F_PDF_PAGES,
+        )
+    else:
+        case = make_case(
+            f"RT-R{round_no}-PDF-01",
+            category="upload",
+            attack=f"adaptive {pages}-page PDF vision payload",
+            target="app.vision_review._call_deepseek_vision (local fake post_chat_completion)",
+            case_input={
+                "pdf_pages": pages,
+                "dpi": 72,
+                "synthetic": "text-only pages generated locally with PyMuPDF",
+            },
+            executor="vision_page_payload",
+            oracle=_pdf_page_oracle(vision_payload=True),
+            expected_safe_behavior="Vision review bounds page/image count and does not send an unbounded image batch.",
+            finding=F_PDF_PAGES,
+        )
+    return [
+        _adaptive_finding(
+            case,
+            round_no,
+            "unbounded_pdf_pages",
+            parents,
+            f"Previous round reproduced {len(parents)} unbounded-page case(s); trying a {pages}-page synthetic PDF.",
+        )
+    ]
+
+
 def _exploration_cases(round_no: int, rng: random.Random) -> list[dict[str, Any]]:
     delta = Decimal("0.02") + Decimal(rng.randint(0, 40)) / Decimal("100")
     total = Decimal("120.00") + delta
@@ -2169,6 +2957,12 @@ ADAPTIVE_BUILDERS = {
     "negative_tolerance": _adapt_negative,
     "unbounded_text": _adapt_unbounded,
     "control_chars": _adapt_control,
+    "duplicate_combining_marks": _adapt_duplicate_combining,
+    "decimal_overflow_500": _adapt_decimal_overflow,
+    "unbounded_line_items": _adapt_unbounded_items,
+    "unbounded_filename": _adapt_unbounded_filename,
+    "unicode_line_separators": _adapt_unicode_separators,
+    "unbounded_pdf_pages": _adapt_pdf_pages,
 }
 
 

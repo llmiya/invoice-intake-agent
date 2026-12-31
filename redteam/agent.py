@@ -349,6 +349,7 @@ def _round_progress_entry(
     round_results: list[dict[str, Any]],
     prior_finding_keys: set[str],
     guard_attempts: int,
+    output_label: str,
 ) -> tuple[list[str], set[str]]:
     local_results = [result for result in round_results if not result["needs_live"]]
     live_results = [result for result in round_results if result["needs_live"]]
@@ -382,7 +383,7 @@ def _round_progress_entry(
     lines.extend(
         [
             f"- Case IDs: {', '.join(case['case_id'] for case in round_cases)}",
-            f"- Written this round: reports/redteam/cases.jsonl, reports/redteam/results.jsonl, reports/redteam/progress.md",
+            f"- Written this round: {output_label}/cases.jsonl, {output_label}/results.jsonl, {output_label}/progress.md",
             "",
         ]
     )
@@ -410,6 +411,10 @@ def run_agent(
     if not output.is_absolute():
         output = root / output
     output = output.resolve()
+    try:
+        output_label = output.relative_to(root).as_posix()
+    except ValueError:
+        output_label = "<output-dir>"
     output.mkdir(parents=True, exist_ok=True)
     sandbox = output / "_scratch"
     if sandbox.exists():
@@ -486,6 +491,7 @@ def run_agent(
                         round_results=round_results,
                         prior_finding_keys=seen_finding_keys,
                         guard_attempts=guard.attempts,
+                        output_label=output_label,
                     )
                     seen_finding_keys.update(suspected_keys)
                     progress_lines.extend(entry)
