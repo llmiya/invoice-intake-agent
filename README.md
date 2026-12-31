@@ -23,7 +23,7 @@ This repository is the Day 4 milestone of a portfolio project for UK/EU operatio
 - **20 synthetic invoice PDFs** across 3 layouts and 3 currencies
 - **20 ground-truth JSON files** with expected fields and expected exception codes
 - Supplier master, purchase orders, and processed-invoice ledger
-- **137 passing tests** (local, no API key; includes red-team and test-team harness tests plus round-1/round-2 white-team regression coverage for duplicate normalization, negative/discount amounts, non-finite or overflowing JSON, control characters/Unicode separators, bounded text/lists/filenames and PDF page limits; OCR/model calls are mocked)
+- **138 passing tests** (local, no API key; includes red-team and test-team harness tests plus round-1/round-2 white-team regression coverage for duplicate normalization, negative/discount amounts, non-finite or overflowing JSON, control characters/Unicode separators, bounded text/lists/filenames and PDF page limits; OCR/model calls are mocked)
 - **20/20 invoice labels match the validation engine**
 
 ## Architecture
@@ -323,7 +323,7 @@ Current results (2026-12-31, development set of 20 synthetic invoices):
 
 | Check | Result |
 |---|---:|
-| Unit/API tests | 137 passed (local, no API key; includes red-team/test-team harness and white-team regression coverage) |
+| Unit/API tests | 138 passed (local, no API key; includes red-team/test-team harness and white-team regression coverage) |
 | Invoice labels checked against validation | 20 / 20 PASS |
 | PDFs extracted into valid structured output | 20 / 20 |
 | Field checks vs ground truth (11 header/amount fields + 4 per line-item row) | 380 / 380 (100.0%) |
@@ -360,4 +360,4 @@ See [docs/eval.md](docs/eval.md) for the planned metrics and the exact extractio
 
 ## Status
 
-**Day 4 complete:** field-level evaluation script, accuracy report (20 invoices, 380 field checks, 0 failures) and reproduction doc remain unchanged. Optional second-pass vision review and the local red-team harness were added 2026-12-31. White-team round 1 (`dede6d5`) fixed the original five findings; round 2 fixed the six findings in `reports/redteam-8rounds/` plus deterministic test-team PDF issues. See `reports/white-team/round2-fix-report.md` for residual live OCR/model cases. Full suite: **137 passed**. Next: Day 5 human-review queue UI.
+**Day 4 complete:** field-level evaluation script, accuracy report (20 invoices, 380 field checks, 0 failures) and reproduction doc remain unchanged. Optional second-pass vision review and the local red-team harness were added 2026-12-31. White-team round 1 (`dede6d5`) fixed the original five findings; round 2 fixed the six findings in `reports/redteam-8rounds/` plus deterministic test-team PDF issues. See `reports/white-team/round2-fix-report.md` for residual live OCR/model cases. Full suite: **138 passed**. Next: Day 5 human-review queue UI.

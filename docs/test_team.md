@@ -293,7 +293,7 @@ misread) and `TT-INJ-002` (vendor-name injection causing a model schema
 failure). They require an explicitly approved live re-run with a fresh model
 budget; the archived live report is retained as the original record.
 
-Verification (synthetic, local only): full suite **137 passed**; test-team
+Verification (synthetic, local only): full suite **138 passed**; test-team
 offline structural rerun records 35 results (8 safe, 27 needs_live, 0
 mishandled, 0 error) with `TT-SEC-003` now safe at HTTP 422 and zero model
 HTTP attempts. `TT-SEC-001` is marked `live_required` in the manifest, so its

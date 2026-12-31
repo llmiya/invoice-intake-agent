@@ -345,6 +345,16 @@ def test_render_pdf_rejects_disguised_png_bytes() -> None:
         extraction.render_pdf_pages(b"\x89PNG\r\n\x1a\n" + b"not a pdf")
 
 
+def test_ocr_pdf_validates_pdf_before_tesseract_availability(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(extraction.shutil, "which", lambda name: None)
+    with pytest.raises(extraction.InvalidPdfError):
+        extraction.ocr_pdf(b"\x89PNG\r\n\x1a\n" + b"not a pdf")
+    with pytest.raises(extraction.OcrUnavailableError):
+        extraction.ocr_pdf(_make_pdf(1))
+
+
 def test_render_pdf_pages_enforces_page_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

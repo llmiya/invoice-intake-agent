@@ -150,6 +150,10 @@ def render_pdf_pages(pdf_bytes: bytes, dpi: int = OCR_DPI) -> list[bytes]:
 
 def ocr_pdf(pdf_bytes: bytes, dpi: int = OCR_DPI) -> str:
     """Render the PDF and run Tesseract OCR over every page."""
+    # Validate/render the PDF before checking for Tesseract so malformed,
+    # encrypted or disguised files are rejected consistently with 422 even on
+    # hosts where OCR is not installed.
+    page_images = render_pdf_pages(pdf_bytes, dpi=dpi)
     tesseract = shutil.which("tesseract")
     if not tesseract:
         raise OcrUnavailableError(
@@ -157,7 +161,6 @@ def ocr_pdf(pdf_bytes: bytes, dpi: int = OCR_DPI) -> str:
             "Ubuntu: apt-get install -y tesseract-ocr) and retry."
         )
 
-    page_images = render_pdf_pages(pdf_bytes, dpi=dpi)
     texts: list[str] = []
     for image in page_images:
         with tempfile.NamedTemporaryFile(suffix=".png") as handle:

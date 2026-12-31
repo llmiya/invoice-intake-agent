@@ -4,7 +4,7 @@
 - Baseline pytest: **97 passed**
 - Archived red-team 8-round run: 208 cases, 205 local executions, 3 needs-live specs, 111 safe, 94 suspected findings in 6 groups. Original evidence remains unchanged under [`reports/redteam-8rounds/`](../redteam-8rounds/).
 - Archived test-team live PDF campaign: 35 cases, 26 safe, 8 mishandled, 1 error, 1 high / 7 medium / 1 low. Original evidence remains unchanged under [`reports/test_team/`](../test_team/).
-- Post-fix pytest: **137 passed**
+- Post-fix pytest: **138 passed**
 - Post-fix red-team 8-round rerun: 131 cases, 128 local safe, 3 needs-live specs not executed, 0 suspected, 0 error, 0 findings, 0 network attempts, 0 live calls. Outputs are in [`redteam-8rounds-rerun/`](redteam-8rounds-rerun/).
 - Replay of the original 94 suspected red-team evidence cases: **94/94 safe** ([`original-8round-evidence-replay.json`](original-8round-evidence-replay.json)).
 - Test-team offline rerun (no live model calls): 35 results, 8 safe, 27 needs_live, 0 mishandled, 0 error. Outputs are in [`test-team-offline-rerun/`](test-team-offline-rerun/).

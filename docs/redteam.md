@@ -383,7 +383,7 @@ both a handled 200 blocking result and a 4xx rejection are acceptable.
 live resources. The red-team tests run a one-round local agent into `tmp_path`
 twice to assert byte reproducibility, check that live cases remain unexecuted
 with zero network calls, and verify report consistency. The current full suite
-is **137 passed** (local tests including round-1/round-2 white-team
+is **138 passed** (local tests including round-1/round-2 white-team
 regressions, red-team harness tests and test-team offline tests). All
 dependencies are already in `requirements-dev.txt`; no workflow change is
 needed.
