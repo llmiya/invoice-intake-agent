@@ -2,7 +2,7 @@
 
 A production-minded AI agent for the messy middle of accounts payable: **extract invoice data, validate it against finance rules, route exceptions to a human, and leave an audit trail**.
 
-This repository is the Day 3 milestone of a portfolio project for UK/EU operations and finance teams. It is intentionally synthetic-data-only at this stage.
+This repository is the Day 4 milestone of a portfolio project for UK/EU operations and finance teams. It is intentionally synthetic-data-only at this stage.
 
 ## What works today
 
@@ -10,6 +10,7 @@ This repository is the Day 3 milestone of a portfolio project for UK/EU operatio
   - Pipeline: PDF → page image (PyMuPDF, 200 dpi) → OCR (Tesseract, `--psm 6`) → field extraction with DeepSeek (`deepseek-chat`, JSON mode, temperature 0) → normalized and validated with Pydantic.
   - Handles `GBP`, `EUR`, `USD`; normalizes dates to `YYYY-MM-DD`, tax rates to decimal fractions, and strips currency symbols/thousands separators from numbers.
 - **Batch extraction** (`scripts/run_extraction.py`): runs all 20 synthetic invoice PDFs and writes `reports/day03_extraction.json` (20 records; 20 succeeded on 2026-12-31).
+- **Field-level evaluation** (`scripts/evaluate_extraction.py`): compares the batch extraction against `data/ground_truth/*.json` and writes `reports/day04_accuracy.md` and `reports/day04_failures.json`. Current result: 20 invoices, 380 field checks, 380 correct (100.0%) on the synthetic development set.
 - FastAPI service with upload and validation endpoints
 - Deterministic invoice validation:
   - vendor master check
@@ -20,7 +21,7 @@ This repository is the Day 3 milestone of a portfolio project for UK/EU operatio
 - **20 synthetic invoice PDFs** across 3 layouts and 3 currencies
 - **20 ground-truth JSON files** with expected fields and expected exception codes
 - Supplier master, purchase orders, and processed-invoice ledger
-- **24 passing tests** (validation + API + extraction; extraction tests mock OCR/model calls and never need a real API key)
+- **31 passing tests** (validation + API + extraction + evaluation; extraction tests mock OCR/model calls and never need a real API key)
 - **20/20 invoice labels match the validation engine**
 
 ## Architecture
@@ -123,6 +124,14 @@ Notes:
 
 Writes `reports/day03_extraction.json`: 20 records, one per PDF, with `invoice_id`, `file`, `status`, `model`, `extracted` fields, and `elapsed_seconds`. Exit code is non-zero if any invoice fails.
 
+### Evaluate extraction against the ground truth
+
+```bash
+.venv/bin/python scripts/evaluate_extraction.py
+```
+
+Reads `reports/day03_extraction.json` and `data/ground_truth/*.json`, then writes `reports/day04_accuracy.md` (per-field correct/total/accuracy) and `reports/day04_failures.json` (every mismatch with `invoice_id`, `expected`, `actual`). The command needs no API key. Numeric fields are compared as `Decimal` values, so trailing zeros (`210.0000` vs `210.00`) are not failures; they are listed separately as representation differences. See [docs/eval.md](docs/eval.md) for scoring rules, output schema and full reproduction steps.
+
 ### Validation and upload examples
 
 Validate a structured invoice:
@@ -176,14 +185,18 @@ reports/
   day03_curl.txt           live curl output for INV-2026-0101
   day03_extraction.json    batch extraction results (20 records)
   day03_pytest.txt         full pytest output
+  day04_accuracy.md        field-level accuracy report (20 invoices, 380 checks)
+  day04_failures.json      failure list (currently empty) and representation differences
 scripts/
   generate_invoices.py deterministic synthetic dataset generator
   check_dataset.py     checks all labels against the validation engine
   run_extraction.py    batch extraction over data/invoices/*.pdf
+  evaluate_extraction.py  field-level comparison against ground truth
 tests/
   test_validation.py   rule-level tests
   test_api.py          FastAPI endpoint tests
   test_extraction.py   extraction parsing, normalization and endpoint tests
+  test_evaluation.py   scoring rules, failure reporting and report generation
 ```
 
 ## Dataset
@@ -218,23 +231,25 @@ Current results (2026-12-31, development set of 20 synthetic invoices):
 
 | Check | Result |
 |---|---:|
-| Unit/API tests | 24 passed |
+| Unit/API tests | 31 passed |
 | Invoice labels checked against validation | 20 / 20 PASS |
 | PDFs extracted into valid structured output | 20 / 20 |
-| Quick comparison vs ground truth (header/numeric fields) | matched on all 20 invoices |
-| Line-item rows compared vs ground truth | 40 / 40 matched |
+| Field checks vs ground truth (11 header/amount fields + 4 per line-item row) | 380 / 380 (100.0%) |
+| Header and amount fields | 220 / 220 |
+| Line-item fields | 160 / 160 |
+| Failed fields | 0 |
 | Dataset size | 20 invoices |
 | Currencies | GBP, EUR, USD |
 | Layouts | 3 |
 
-The comparison above was an ad-hoc sanity check after the batch run; the reproducible field-level evaluation script and report (`reports/day04_accuracy.md`, `reports/day04_failures.json`) are the next (Day 4) step. These numbers come from a synthetic development set and are **not** a claim of production accuracy on real client invoices.
+The field-level numbers come from `scripts/evaluate_extraction.py` and are recorded in [reports/day04_accuracy.md](reports/day04_accuracy.md) and [reports/day04_failures.json](reports/day04_failures.json). No prompt or parser change was needed on Day 4 because there were zero failed fields on this development set; 34 values differ only in trailing zeros and are listed separately, not counted as failures. These numbers come from a synthetic development set and are **not** a claim of production accuracy on real client invoices.
 
 See [docs/eval.md](docs/eval.md) for the planned metrics and the exact extraction labels.
 
 ## Roadmap
 
 - **Day 3 (done):** PDF field extraction with DeepSeek, batch run over 20 invoices, API tests, README
-- **Day 4:** field-level evaluation report against ground truth, prompt/parser fixes from failures
+- **Day 4 (done):** field-level evaluation report against ground truth (380/380 on the synthetic dev set), evaluation tests and reproduction doc; no failed fields to repair
 - **Day 5:** human-review queue UI, confidence thresholds
 - **Day 6:** approval flow, audit log, CSV export
 - **Day 7–9:** Docker Compose + PostgreSQL + Redis/worker on Alibaba Cloud, GitHub Actions deploy, Caddy HTTPS, backups/logging
@@ -250,4 +265,4 @@ See [docs/eval.md](docs/eval.md) for the planned metrics and the exact extractio
 
 ## Status
 
-**Day 3 complete:** PDF extraction endpoint (OCR + DeepSeek), batch extraction over 20 synthetic invoices, extraction tests, updated README, CI green. Next: Day 4 field-level evaluation report.
+**Day 4 complete:** field-level evaluation script, accuracy report (20 invoices, 380 field checks, 0 failures), evaluation tests (31 passed), reproduction doc and updated README. No prompt/parser changes were made because the synthetic development set had no failed fields. Next: Day 5 human-review queue UI.

@@ -1,0 +1,5 @@
+Samples evaluated: 20
+Field checks: 380 (correct 380, failed 0)
+Overall field accuracy: 100.0%
+Wrote report: reports/day04_accuracy.md
+Wrote failures: reports/day04_failures.json

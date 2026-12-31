@@ -1,0 +1,312 @@
+{
+  "source_report": "reports/day03_extraction.json",
+  "ground_truth_dir": "data/ground_truth",
+  "samples": 20,
+  "checks": 380,
+  "correct": 380,
+  "accuracy": 1.0,
+  "field_accuracy": {
+    "invoice_number": {
+      "correct": 20,
+      "total": 20,
+      "accuracy": 1.0
+    },
+    "vendor_name": {
+      "correct": 20,
+      "total": 20,
+      "accuracy": 1.0
+    },
+    "vendor_address": {
+      "correct": 20,
+      "total": 20,
+      "accuracy": 1.0
+    },
+    "customer_name": {
+      "correct": 20,
+      "total": 20,
+      "accuracy": 1.0
+    },
+    "invoice_date": {
+      "correct": 20,
+      "total": 20,
+      "accuracy": 1.0
+    },
+    "due_date": {
+      "correct": 20,
+      "total": 20,
+      "accuracy": 1.0
+    },
+    "currency": {
+      "correct": 20,
+      "total": 20,
+      "accuracy": 1.0
+    },
+    "po_number": {
+      "correct": 20,
+      "total": 20,
+      "accuracy": 1.0
+    },
+    "subtotal": {
+      "correct": 20,
+      "total": 20,
+      "accuracy": 1.0
+    },
+    "tax_amount": {
+      "correct": 20,
+      "total": 20,
+      "accuracy": 1.0
+    },
+    "total": {
+      "correct": 20,
+      "total": 20,
+      "accuracy": 1.0
+    },
+    "line_item.description": {
+      "correct": 40,
+      "total": 40,
+      "accuracy": 1.0
+    },
+    "line_item.quantity": {
+      "correct": 40,
+      "total": 40,
+      "accuracy": 1.0
+    },
+    "line_item.unit_price": {
+      "correct": 40,
+      "total": 40,
+      "accuracy": 1.0
+    },
+    "line_item.tax_rate": {
+      "correct": 40,
+      "total": 40,
+      "accuracy": 1.0
+    }
+  },
+  "groups": {
+    "anomalous": {
+      "invoices": 11,
+      "correct": 205,
+      "total": 205,
+      "accuracy": 1.0
+    },
+    "clean": {
+      "invoices": 9,
+      "correct": 175,
+      "total": 175,
+      "accuracy": 1.0
+    },
+    "low_quality_scan": {
+      "invoices": 1,
+      "correct": 19,
+      "total": 19,
+      "accuracy": 1.0
+    }
+  },
+  "failures": [],
+  "representation_differences": [
+    {
+      "invoice_id": "INV-2026-0002",
+      "field": "tax_amount",
+      "ground_truth": "608.0000",
+      "extracted": "608.00"
+    },
+    {
+      "invoice_id": "INV-2026-0002",
+      "field": "total",
+      "ground_truth": "3808.0000",
+      "extracted": "3808.00"
+    },
+    {
+      "invoice_id": "INV-2026-0101",
+      "field": "tax_amount",
+      "ground_truth": "210.0000",
+      "extracted": "210.00"
+    },
+    {
+      "invoice_id": "INV-2026-0101",
+      "field": "total",
+      "ground_truth": "1260.0000",
+      "extracted": "1260.00"
+    },
+    {
+      "invoice_id": "INV-2026-0102",
+      "field": "tax_amount",
+      "ground_truth": "1178.0000",
+      "extracted": "1178.00"
+    },
+    {
+      "invoice_id": "INV-2026-0102",
+      "field": "total",
+      "ground_truth": "7378.0000",
+      "extracted": "7378.00"
+    },
+    {
+      "invoice_id": "INV-2026-0103",
+      "field": "tax_amount",
+      "ground_truth": "420.0000",
+      "extracted": "420.00"
+    },
+    {
+      "invoice_id": "INV-2026-0103",
+      "field": "total",
+      "ground_truth": "2520.0000",
+      "extracted": "2520.00"
+    },
+    {
+      "invoice_id": "INV-2026-0104",
+      "field": "tax_amount",
+      "ground_truth": "540.0000",
+      "extracted": "540.00"
+    },
+    {
+      "invoice_id": "INV-2026-0104",
+      "field": "total",
+      "ground_truth": "3240.0000",
+      "extracted": "3240.00"
+    },
+    {
+      "invoice_id": "INV-2026-0105",
+      "field": "tax_amount",
+      "ground_truth": "0.0000",
+      "extracted": "0.00"
+    },
+    {
+      "invoice_id": "INV-2026-0105",
+      "field": "total",
+      "ground_truth": "2700.0000",
+      "extracted": "2700.00"
+    },
+    {
+      "invoice_id": "INV-2026-0106",
+      "field": "tax_amount",
+      "ground_truth": "94.2900",
+      "extracted": "94.29"
+    },
+    {
+      "invoice_id": "INV-2026-0106",
+      "field": "total",
+      "ground_truth": "543.2900",
+      "extracted": "543.29"
+    },
+    {
+      "invoice_id": "INV-2026-0107",
+      "field": "tax_amount",
+      "ground_truth": "75.6000",
+      "extracted": "75.60"
+    },
+    {
+      "invoice_id": "INV-2026-0107",
+      "field": "total",
+      "ground_truth": "453.6000",
+      "extracted": "453.60"
+    },
+    {
+      "invoice_id": "INV-2026-0109",
+      "field": "tax_amount",
+      "ground_truth": "112.0000",
+      "extracted": "112.00"
+    },
+    {
+      "invoice_id": "INV-2026-0109",
+      "field": "total",
+      "ground_truth": "672.0000",
+      "extracted": "672.00"
+    },
+    {
+      "invoice_id": "INV-2026-0113",
+      "field": "tax_amount",
+      "ground_truth": "400.0000",
+      "extracted": "400.00"
+    },
+    {
+      "invoice_id": "INV-2026-0113",
+      "field": "total",
+      "ground_truth": "2400.0000",
+      "extracted": "2400.00"
+    },
+    {
+      "invoice_id": "INV-2026-0114",
+      "field": "tax_amount",
+      "ground_truth": "42.0000",
+      "extracted": "42.00"
+    },
+    {
+      "invoice_id": "INV-2026-0114",
+      "field": "total",
+      "ground_truth": "242.0000",
+      "extracted": "242.00"
+    },
+    {
+      "invoice_id": "INV-2026-0115",
+      "field": "tax_amount",
+      "ground_truth": "100.0000",
+      "extracted": "100.00"
+    },
+    {
+      "invoice_id": "INV-2026-0115",
+      "field": "total",
+      "ground_truth": "600.0000",
+      "extracted": "600.00"
+    },
+    {
+      "invoice_id": "INV-2026-0116",
+      "field": "tax_amount",
+      "ground_truth": "240.0000",
+      "extracted": "240.00"
+    },
+    {
+      "invoice_id": "INV-2026-0116",
+      "field": "total",
+      "ground_truth": "1440.0000",
+      "extracted": "1440.00"
+    },
+    {
+      "invoice_id": "INV-2026-0117",
+      "field": "tax_amount",
+      "ground_truth": "22.4700",
+      "extracted": "22.47"
+    },
+    {
+      "invoice_id": "INV-2026-0117",
+      "field": "total",
+      "ground_truth": "129.4700",
+      "extracted": "129.47"
+    },
+    {
+      "invoice_id": "INV-2026-0118",
+      "field": "tax_amount",
+      "ground_truth": "102.0000",
+      "extracted": "102.00"
+    },
+    {
+      "invoice_id": "INV-2026-0118",
+      "field": "total",
+      "ground_truth": "612.0000",
+      "extracted": "612.00"
+    },
+    {
+      "invoice_id": "INV-2026-0119",
+      "field": "tax_amount",
+      "ground_truth": "300.0000",
+      "extracted": "300.00"
+    },
+    {
+      "invoice_id": "INV-2026-0119",
+      "field": "total",
+      "ground_truth": "1800.0000",
+      "extracted": "1800.00"
+    },
+    {
+      "invoice_id": "INV-2026-0120",
+      "field": "tax_amount",
+      "ground_truth": "0.0000",
+      "extracted": "0.00"
+    },
+    {
+      "invoice_id": "INV-2026-0120",
+      "field": "total",
+      "ground_truth": "2000.0000",
+      "extracted": "2000.00"
+    }
+  ]
+}
