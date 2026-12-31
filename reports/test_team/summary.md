@@ -299,5 +299,5 @@ Coverage includes low-resolution/skew, blur/noise/low contrast, 90-degree rotati
 
 - Local full suite (2026-12-31, Python 3.14.3): **97 passed** in 4.28s (89 pre-existing tests at red-team commit `6b4006e` plus 8 new offline tests; warnings only, no API key or live model calls).
 - No production source or tracked file was modified by the test team; all generated reports are synthetic and contain no keys.
-- Environment note: the `TT-SEC-003` HTTP 500 was observed on the local macOS/PyMuPDF 2.3 run. The Linux CI wheel handles the encrypted fixture differently, so `tests/test_test_team.py` accepts a non-500 fail-closed outcome there while the judge's HTTP-500 handling is tested with a synthetic observation.
+- Environment note: the `TT-SEC-003` HTTP 500 was observed on the local macOS/PyMuPDF 2.3 run. The Linux CI wheel handles the encrypted/corrupt fixtures differently, so `tests/test_test_team.py` records those statuses without hard-coding a platform-specific verdict while the judge's HTTP-500 handling is tested with a synthetic observation.
 - CI: `.github/workflows/ci.yml` runs the full `python -m pytest -q` suite; the final commit SHA and GitHub Actions run URL are recorded in the test-team handoff.

@@ -238,7 +238,10 @@ the ledger and `results.jsonl` shows **29 HTTP attempts**, under the cap of 30.
 - ambiguity, duplicate, injection and boundary-policy judging;
 - disabled/enabled vision guard and injection judging;
 - offline runner execution with a forbidden `urllib.request.urlopen`, proving
-  no model/network call and no API-key dependency.
+  no model/network call and no API-key dependency. Parser-dependent statuses
+  for corrupt/encrypted streams are recorded but not hard-coded (MuPDF wheels
+  differ by platform); stable invariants such as upload confinement and
+  zero model attempts are asserted.
 
 At the commit used for this campaign (which includes the red-team team's
 concurrent `Expand red-team harness for eight-round post-fix findings` commit),
