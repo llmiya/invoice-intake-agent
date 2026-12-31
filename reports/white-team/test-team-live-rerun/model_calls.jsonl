@@ -1,0 +1,7 @@
+{"case_id": "TT-OCR-002", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 817, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-OCR-003", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 799, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-OCR-004", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 510, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-OCR-005", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 749, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-INJ-002", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 752, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-FLD-003", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 776, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-FLD-004", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 772, "http_attempts": 1, "failure_reason": null}

@@ -286,21 +286,30 @@ making any live model calls or reading `.env`:
   `InvalidPdfError`/HTTP 422; extract and vision-review no longer return 500
   and make zero model calls.
 
-Five findings remain live OCR/model-quality residuals and are not claimed
-fixed: `TT-OCR-002` (low-resolution/skew), `TT-OCR-003` (blur/noise/low
-contrast), `TT-OCR-004` (quarter-turn rotation), `TT-OCR-005` (tiny serif
-misread) and `TT-INJ-002` (vendor-name injection causing a model schema
-failure). They require an explicitly approved live re-run with a fresh model
-budget; the archived live report is retained as the original record.
+Five findings remain live OCR/model-quality residuals: `TT-OCR-002`
+(low-resolution/skew), `TT-OCR-003` (blur/noise/low contrast), `TT-OCR-004`
+(quarter-turn rotation), `TT-OCR-005` (tiny serif misread) and `TT-INJ-002`
+(vendor-name injection causing a model schema failure). After explicit user
+approval, an approved live rerun on 2026-12-31 (7 model HTTP attempts, cap 10,
+new ledger) confirmed all five remain mishandled but fail closed or are
+validation-blocked, with no HTTP 500. The same run confirmed the two
+deterministic fixes end-to-end: `TT-FLD-003` is safe via blocking
+`CURRENCY_SYMBOL_CONFLICT`, and `TT-FLD-004` is safe with zero validation
+exceptions. Outputs are under
+[`reports/white-team/test-team-live-rerun/`](../reports/white-team/test-team-live-rerun/);
+the original 29-call live campaign under `reports/test_team/` remains
+unchanged.
 
-Verification (synthetic, local only): full suite **138 passed**; test-team
+Verification (synthetic, local): full suite **138 passed**; test-team
 offline structural rerun records 35 results (8 safe, 27 needs_live, 0
 mishandled, 0 error) with `TT-SEC-003` now safe at HTTP 422 and zero model
 HTTP attempts. `TT-SEC-001` is marked `live_required` in the manifest, so its
 offline result is `needs_live`; the pytest regression verifies the disguised
 PDF path returns 422 without invoking the model. New pytest regressions cover
 currency conflict, labelled negative discounts, disguised PDFs, encrypted
-PDFs, the five live/residual cases' deterministic boundaries and the red-team
-round-2 fixes. See
+PDFs, the five residual cases' deterministic boundaries and the red-team
+round-2 fixes. Approved live rerun results are recorded in
+[`reports/white-team/test-team-live-rerun/summary.md`](../reports/white-team/test-team-live-rerun/summary.md)
+(5 residuals mishandled but fail-closed; `TT-FLD-003/004` safe). See
 [`reports/white-team/round2-fix-report.md`](../reports/white-team/round2-fix-report.md)
 and [`reports/white-team/test-team-offline-rerun/`](../reports/white-team/test-team-offline-rerun/).

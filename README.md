@@ -230,8 +230,10 @@ test-team issues. A fresh 8-round local rerun reports **131 cases**: 128 local
 `safe`, 0 `suspected_finding`, 0 `error`, 3 needs-live specs not executed and
 0 findings; the original 94 suspected evidence cases replay **94/94 safe**.
 Test-team offline structural rerun records 8 safe and 27 needs_live (no live
-model calls). Five test-team cases remain live OCR/model-quality residuals and
-require an approved live re-run. See
+model calls). After explicit approval, a live rerun made 7 model HTTP attempts:
+`TT-FLD-003` (currency conflict) and `TT-FLD-004` (negative discount) are now
+safe; five OCR/model-quality cases remain mishandled but fail closed or are
+validation-blocked with no 500. See
 [`reports/white-team/round2-fix-report.md`](reports/white-team/round2-fix-report.md)
 and [`docs/redteam.md`](docs/redteam.md). Live LLM/vision attacks are never
 executed by the default command.

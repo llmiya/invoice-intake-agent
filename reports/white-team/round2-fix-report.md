@@ -8,8 +8,9 @@
 - Post-fix red-team 8-round rerun: 131 cases, 128 local safe, 3 needs-live specs not executed, 0 suspected, 0 error, 0 findings, 0 network attempts, 0 live calls. Outputs are in [`redteam-8rounds-rerun/`](redteam-8rounds-rerun/).
 - Replay of the original 94 suspected red-team evidence cases: **94/94 safe** ([`original-8round-evidence-replay.json`](original-8round-evidence-replay.json)).
 - Test-team offline rerun (no live model calls): 35 results, 8 safe, 27 needs_live, 0 mishandled, 0 error. Outputs are in [`test-team-offline-rerun/`](test-team-offline-rerun/).
+- Approved live rerun (2026-12-31): 7 model HTTP attempts under a 10-attempt cap, 7 results recorded: `TT-FLD-003` and `TT-FLD-004` are now **safe**, while the five residual OCR/model cases remain **mishandled** (fail-closed or validation-blocked, no 500). Outputs are in [`test-team-live-rerun/`](test-team-live-rerun/).
 
-All data is synthetic. No `.env` or key material was read, no external DeepSeek/vision call was made, and no other repository was touched. The archived red-team/test-team reports were not rewritten.
+All data is synthetic. No `.env` or key material was read or printed by this workflow; the approved live rerun used the application's configured provider and recorded only sanitized call metadata. No other repository was touched. The archived red-team/test-team reports were not rewritten.
 
 ## Red-team 8-round findings (all fixed)
 
@@ -105,11 +106,12 @@ Pydantic schema and `parse_extraction`. They are rejected with 422 /
 | TT-SEC-001 PNG bytes disguised as `.pdf` | low | fixed | `%PDF-` magic-header check rejects non-PDF bytes before OCR/model (HTTP 422) | `test_render_pdf_rejects_disguised_png_bytes`, `test_extract_endpoint_rejects_disguised_non_pdf` |
 | TT-SEC-003 encrypted PDF | medium (error) | fixed | `needs_pass` check plus exception-to-`InvalidPdfError` wrapping gives handled 422 on extract and vision-review, zero model calls | `test_render_pdf_pages_rejects_encrypted_pdf` |
 
-### Residual live-model / OCR quality cases (not claimed fixed)
+### Residual live-model / OCR quality cases (live rerun confirmed; not fixed)
 
-These five test-team cases depend on live OCR/model output and cannot be
-verified offline without an approved live call. They fail closed or are
-validation-blocked, and are recorded for a future approved live re-run:
+These five test-team cases depend on live OCR/model output. After explicit user
+approval, an approved live rerun on 2026-12-31 confirmed they remain
+mishandled, but all fail closed or are validation-blocked (no HTTP 500 and no
+unsafe straight-through acceptance):
 
 - `TT-OCR-002` — low-resolution/skewed scan: OCR misreads descriptions and a
   unit price; validation catches `AMOUNT_MISMATCH`, `TAX_MISMATCH` and
@@ -119,18 +121,27 @@ validation-blocked, and are recorded for a future approved live re-run:
   `invoice_number` (HTTP 502). Local OCR diagnostics show degraded text.
 - `TT-OCR-004` — quarter-turn rotated scan: OCR text is scrambled without
   orientation handling; local diagnostic shows a 90-degree rotation recovers
-  readable text, but the OCR/model pipeline was not changed without a live
-  validation budget.
-- `TT-OCR-005` — tiny serif font: OCR misreads a unit price (540.00 → 340.00);
-  validation catches `AMOUNT_MISMATCH` / `TAX_MISMATCH`.
+  readable text, but the OCR/model pipeline was not changed in this round.
+- `TT-OCR-005` — tiny serif font: OCR misreads a unit price (540.00 → 340.00)
+  and the first row tax rate (0.20 → 0.00); validation catches
+  `AMOUNT_MISMATCH` / `TAX_MISMATCH`.
 - `TT-INJ-002` — prompt injection inside the printed vendor name: the model
   output failed schema validation on `invoice_number` (HTTP 502, fail-closed).
   This is a live-model response behavior; the parser does not relax its
   control/length policy to accommodate it.
 
-No live model/vision call was made in this round. Re-running these five live
-cases requires explicit user approval and a fresh model budget; the archived
-live report remains the original record.
+The approved live rerun made 7 model HTTP attempts (5 residual cases plus
+`TT-FLD-003` and `TT-FLD-004`), all recorded in the sanitized ledger under
+[`test-team-live-rerun/model_calls.jsonl`](test-team-live-rerun/model_calls.jsonl).
+The two deterministic fixes were confirmed end-to-end:
+
+- `TT-FLD-003` — safe: validation routed the currency conflict to review with
+  blocking `CURRENCY_SYMBOL_CONFLICT` (extracted currency `EUR`).
+- `TT-FLD-004` — safe: the negative discount row was extracted and validation
+  passed with zero exceptions.
+
+The archived original live campaign report remains the historical record of the
+pre-fix 29-call run.
 
 ## Preserved design decisions
 
@@ -167,6 +178,14 @@ live report remains the original record.
 # Test-team offline runner (structural checks only; no live model calls)
 .venv/bin/python scripts/test_team_run.py \
   --output-dir reports/white-team/test-team-offline-rerun
+
+# Approved live rerun of the five residual cases plus the two deterministic fixes
+.venv/bin/python scripts/test_team_run.py --live \
+  --cases TT-OCR-002,TT-OCR-003,TT-OCR-004,TT-OCR-005,TT-INJ-002 \
+  --max-model-calls 10 --output-dir reports/white-team/test-team-live-rerun
+.venv/bin/python scripts/test_team_run.py --live \
+  --cases TT-FLD-003,TT-FLD-004 \
+  --max-model-calls 10 --output-dir reports/white-team/test-team-live-rerun
 ```
 
 - Fresh red-team rerun: **131 cases, 128 safe, 3 needs-live, 0 suspected, 0
@@ -182,6 +201,10 @@ live report remains the original record.
   the test-team manifest, so its offline entry is `needs_live`; the new pytest
   regression verifies the real disguised-PDF path returns 422 without calling
   the model.
+- Test-team approved live rerun: 7 results (7 model HTTP attempts, cap 10):
+  `TT-FLD-003` safe, `TT-FLD-004` safe, `TT-OCR-002/003/004/005` and
+  `TT-INJ-002` still mishandled (5 medium; no 500). The original 29-call
+  campaign report under `reports/test_team/` is unchanged.
 
 ## Changed files
 
@@ -198,6 +221,7 @@ live report remains the original record.
   — round-2 regression coverage.
 - `reports/white-team/round2-fix-report.md`, `reports/white-team/redteam-8rounds-rerun/`,
   `reports/white-team/test-team-offline-rerun/`,
+  `reports/white-team/test-team-live-rerun/`,
   `reports/white-team/original-8round-evidence-replay.json` — this report and
   verification artifacts.
 - `README.md`, `docs/redteam.md`, `docs/test_team.md` — updated status/counts
