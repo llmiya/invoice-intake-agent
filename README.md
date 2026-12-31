@@ -21,7 +21,7 @@ This repository is the Day 4 milestone of a portfolio project for UK/EU operatio
 - **20 synthetic invoice PDFs** across 3 layouts and 3 currencies
 - **20 ground-truth JSON files** with expected fields and expected exception codes
 - Supplier master, purchase orders, and processed-invoice ledger
-- **41 passing tests** (validation + API + extraction + evaluation + vision review; tests mock OCR/model calls and never need a real API key)
+- **49 passing tests** (41 existing validation/API/extraction/evaluation/vision tests + 8 red-team harness tests; tests mock OCR/model calls and never need a real API key)
 - **20/20 invoice labels match the validation engine**
 
 ## Architecture
@@ -47,6 +47,7 @@ Source / feedback loop:
 - **Export** produces a CSV or mock accounting-system payload.
 - **Evals** run on the ground-truth set before any claim is made about quality.
 - **Vision review (optional):** a separate second-pass check compares header and amount fields, read independently from the rendered page images by `deepseek-flash`, with the primary extraction. It is disabled by default, triggers only on flagged invoices (or `force=true`), and never overwrites deterministic validation.
+- **Red-team harness:** a seeded, local-only adversarial loop generates and executes validation, model-boundary, upload, prompt-injection-replay and vision-trigger cases, records verdicts/evidence under `reports/redteam/`, and adapts the next round from reproduced findings. It never auto-fixes application code or calls a live model.
 
 ## Quickstart
 
@@ -179,6 +180,34 @@ curl -X POST http://127.0.0.1:8000/api/invoices/upload \
   -F 'file=@data/invoices/INV-2026-0101.pdf'
 ```
 
+### Adversarial red-team harness
+
+The local, deterministic red-team agent attacks the validation endpoint, the
+model-output trust boundary, upload/extraction robustness, and the vision-review
+trigger and parser. It writes every case, actual observation, verdict and
+finding under `reports/redteam/`:
+
+```bash
+# Default seed 20261231, 4 adaptive rounds (maximum 8), rebuilt in reports/redteam
+python scripts/redteam_agent.py
+
+# Explicit equivalent
+python scripts/redteam_agent.py --seed 20261231 --rounds 4 --output-dir reports/redteam
+
+# No API key, OCR engine or network is used by the harness
+python -m pytest -q
+```
+
+Current run (`20261231`, 4 rounds): **132 cases** (129 local executions and 3
+`needs_live` replay specifications that are not executed), 90 local `safe`,
+39 `suspected_finding`, 0 harness `error`, and 5 open findings (1 high, 2
+medium, 2 low). The harness records findings and evidence only; production code
+was not changed. Read [`reports/redteam/summary.md`](reports/redteam/summary.md)
+for findings, evidence case IDs and design observations, `progress.md` for
+per-round progress, and [`docs/redteam.md`](docs/redteam.md) for the loop,
+oracle/verdict policy, live-replay consent boundary and instructions for adding
+cases. Live LLM/vision attacks are never executed by the default command.
+
 ## Repository layout
 
 ```text
@@ -200,7 +229,13 @@ examples/          ready-to-POST API payloads
 docs/
   positioning.md   target market, profiles, DM/proposal copy
   eval.md          evaluation design and current baseline
+  redteam.md       red-team loop, coverage, verdict policy and live-replay boundary
   pilot_offer.md   10-day paid pilot scope and pricing
+redteam/
+  core.py          compact input generators, oracle resolver and verdict judge
+  catalog.py       baseline cases, finding metadata and adaptive variant builders
+  executors.py     local TestClient/function/sandbox executors + network guard
+  agent.py         seeded round loop and deterministic report writer
 leads/
   target_accounts.csv  20 initial UK/EU agencies and invoice-AI product companies
   README.md        how to work the list and where to find more
@@ -210,17 +245,20 @@ reports/
   day03_pytest.txt         full pytest output
   day04_accuracy.md        field-level accuracy report (20 invoices, 380 checks)
   day04_failures.json      failure list (currently empty) and representation differences
+  redteam/                 cases.jsonl, results.jsonl, findings.jsonl, summary.md, progress.md
 scripts/
   generate_invoices.py deterministic synthetic dataset generator
   check_dataset.py     checks all labels against the validation engine
   run_extraction.py    batch extraction over data/invoices/*.pdf
   evaluate_extraction.py  field-level comparison against ground truth
+  redteam_agent.py     local, seeded red-team CLI
 tests/
   test_validation.py   rule-level tests
   test_api.py          FastAPI endpoint tests
   test_extraction.py   extraction parsing, normalization and endpoint tests
   test_evaluation.py   scoring rules, failure reporting and report generation
   test_vision_review.py trigger rules, image comparison and endpoint tests
+  test_redteam_agent.py oracle/judging, reproducibility, network guard and report tests
 ```
 
 ## Dataset
@@ -255,7 +293,7 @@ Current results (2026-12-31, development set of 20 synthetic invoices):
 
 | Check | Result |
 |---|---:|
-| Unit/API tests | 41 passed |
+| Unit/API tests | 49 passed (41 existing + 8 red-team) |
 | Invoice labels checked against validation | 20 / 20 PASS |
 | PDFs extracted into valid structured output | 20 / 20 |
 | Field checks vs ground truth (11 header/amount fields + 4 per line-item row) | 380 / 380 (100.0%) |
@@ -275,6 +313,7 @@ See [docs/eval.md](docs/eval.md) for the planned metrics and the exact extractio
 - **Day 3 (done):** PDF field extraction with DeepSeek, batch run over 20 invoices, API tests, README
 - **Day 4 (done):** field-level evaluation report against ground truth (380/380 on the synthetic dev set), evaluation tests and reproduction doc; no failed fields to repair
 - **Vision review (2026-12-31):** optional `deepseek-flash` second-pass review against rendered page images, with independent trigger function and endpoint; live check on synthetic sample matched all 9 fields
+- **Red-team harness (2026-12-31):** seeded local-only adversarial loop, adaptive mutation rounds and evidence reports; 5 open findings recorded without changing production logic
 - **Day 5:** human-review queue UI, confidence thresholds
 - **Day 6:** approval flow, audit log, CSV export
 - **Day 7–9:** Docker Compose + PostgreSQL + Redis/worker on Alibaba Cloud, GitHub Actions deploy, Caddy HTTPS, backups/logging
@@ -285,9 +324,10 @@ See [docs/eval.md](docs/eval.md) for the planned metrics and the exact extractio
 - Only synthetic data is committed.
 - Do not commit `.env` or API keys; `.env` is git-ignored, see `.env.example`.
 - Workflow logs and reports never print secrets or API keys.
+- The red-team harness never inspects `.env`, logs secret values or calls a live model by default; all 132 default-run cases are synthetic (129 local executions and 3 unexecuted replay specs).
 - Do not use real client invoices in a public demo.
 - A real client engagement needs a data-processing/confidentiality agreement before handling live financial documents.
 
 ## Status
 
-**Day 4 complete:** field-level evaluation script, accuracy report (20 invoices, 380 field checks, 0 failures), evaluation tests (41 passed), reproduction doc and updated README. Optional second-pass vision review was added 2026-12-31. No prompt/parser changes were made because the synthetic development set had no failed fields. Next: Day 5 human-review queue UI.
+**Day 4 complete:** field-level evaluation script, accuracy report (20 invoices, 380 field checks, 0 failures), evaluation tests (41 existing tests, 49 total with the red-team harness), reproduction doc and updated README. Optional second-pass vision review and the local red-team harness were added 2026-12-31; the harness records 5 open findings in `reports/redteam/` without modifying production code. No prompt/parser changes were made because the synthetic development set had no failed fields. Next: Day 5 human-review queue UI.
