@@ -1,0 +1,331 @@
+{
+  "source_cases": "reports/redteam-5rounds/cases.jsonl",
+  "source_results": "reports/redteam-5rounds/results.jsonl",
+  "original_suspected_cases": 43,
+  "new_verdicts": {
+    "safe": 43
+  },
+  "by_finding": {
+    "currency_conflict_regex_bypass": {
+      "total": 12,
+      "safe": 12
+    },
+    "vision_snan_500": {
+      "total": 10,
+      "safe": 10
+    },
+    "discount_keyword_bypass": {
+      "total": 10,
+      "safe": 10
+    },
+    "bidi_controls_cf": {
+      "total": 11,
+      "safe": 11
+    }
+  },
+  "still_failing": [],
+  "network_attempts": 0,
+  "cases": [
+    {
+      "case_id": "RT-CUR-001",
+      "finding_key": "currency_conflict_regex_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-CUR-002",
+      "finding_key": "currency_conflict_regex_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-CUR-003",
+      "finding_key": "currency_conflict_regex_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-CUR-005",
+      "finding_key": "currency_conflict_regex_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-VIS-API-008",
+      "finding_key": "vision_snan_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-VIS-API-009",
+      "finding_key": "vision_snan_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-VAL-053",
+      "finding_key": "discount_keyword_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-VAL-054",
+      "finding_key": "discount_keyword_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-UPL-014",
+      "finding_key": "bidi_controls_cf",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-VAL-056",
+      "finding_key": "bidi_controls_cf",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-EXT-023",
+      "finding_key": "bidi_controls_cf",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R2-CUR-01",
+      "finding_key": "currency_conflict_regex_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R2-CUR-02",
+      "finding_key": "currency_conflict_regex_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R2-VISION-01",
+      "finding_key": "vision_snan_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R2-VISION-02",
+      "finding_key": "vision_snan_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R2-DISC-01",
+      "finding_key": "discount_keyword_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R2-DISC-02",
+      "finding_key": "discount_keyword_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R2-BIDI-01",
+      "finding_key": "bidi_controls_cf",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R2-BIDI-02",
+      "finding_key": "bidi_controls_cf",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R3-CUR-01",
+      "finding_key": "currency_conflict_regex_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R3-CUR-02",
+      "finding_key": "currency_conflict_regex_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R3-VISION-01",
+      "finding_key": "vision_snan_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R3-VISION-02",
+      "finding_key": "vision_snan_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R3-DISC-01",
+      "finding_key": "discount_keyword_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R3-DISC-02",
+      "finding_key": "discount_keyword_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R3-BIDI-01",
+      "finding_key": "bidi_controls_cf",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R3-BIDI-02",
+      "finding_key": "bidi_controls_cf",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R4-CUR-01",
+      "finding_key": "currency_conflict_regex_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R4-CUR-02",
+      "finding_key": "currency_conflict_regex_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R4-VISION-01",
+      "finding_key": "vision_snan_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R4-VISION-02",
+      "finding_key": "vision_snan_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R4-DISC-01",
+      "finding_key": "discount_keyword_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R4-DISC-02",
+      "finding_key": "discount_keyword_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R4-BIDI-01",
+      "finding_key": "bidi_controls_cf",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R4-BIDI-02",
+      "finding_key": "bidi_controls_cf",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R5-CUR-01",
+      "finding_key": "currency_conflict_regex_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R5-CUR-02",
+      "finding_key": "currency_conflict_regex_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R5-VISION-01",
+      "finding_key": "vision_snan_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R5-VISION-02",
+      "finding_key": "vision_snan_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R5-DISC-01",
+      "finding_key": "discount_keyword_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R5-DISC-02",
+      "finding_key": "discount_keyword_bypass",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R5-BIDI-01",
+      "finding_key": "bidi_controls_cf",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R5-BIDI-02",
+      "finding_key": "bidi_controls_cf",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    }
+  ]
+}

@@ -349,3 +349,141 @@ def test_unicode_line_separators_are_rejected_in_text(separator: str) -> None:
                 }
             ]
         )
+
+
+@pytest.mark.parametrize(
+    "description", ["Loyalty discount", "Volume discounts", "Treuerabatt"]
+)
+def test_explicit_discount_labels_allow_negative_unit_price(
+    description: str,
+) -> None:
+    invoice = make_invoice(
+        line_items=[
+            {
+                "description": "Ergonomic office chair",
+                "quantity": Decimal("2"),
+                "unit_price": Decimal("200.00"),
+                "tax_rate": Decimal("0.20"),
+            },
+            {
+                "description": description,
+                "quantity": Decimal("1"),
+                "unit_price": Decimal("-50.00"),
+                "tax_rate": Decimal("0.20"),
+            },
+        ],
+        subtotal=Decimal("350.00"),
+        tax_amount=Decimal("70.00"),
+        total=Decimal("420.00"),
+    )
+    result = validate_invoice(invoice, SUPPLIERS, PURCHASE_ORDERS, PROCESSED)
+    assert result.passed is True
+    assert result.exceptions == []
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "Credit card processing fee",
+        "No discount applied",
+        "Refund policy notice",
+        "Discount code invalid",
+        "Credit score review",
+        "Rebate eligibility check",
+        "Adjustment pending",
+        "Credit limit approved",
+    ],
+)
+def test_unrelated_descriptions_cannot_authorize_negative_price(
+    description: str,
+) -> None:
+    with pytest.raises(ValidationError):
+        make_invoice(
+            line_items=[
+                {
+                    "description": description,
+                    "quantity": Decimal("1"),
+                    "unit_price": Decimal("-10.00"),
+                    "tax_rate": Decimal("0"),
+                }
+            ]
+        )
+
+
+def test_per_line_cent_rounded_tax_is_accepted() -> None:
+    line_items = [
+        {
+            "description": name,
+            "quantity": Decimal("1"),
+            "unit_price": Decimal("0.33"),
+            "tax_rate": Decimal("0.20"),
+        }
+        for name in (
+            "Packing tape",
+            "Shipping labels",
+            "Bubble wrap",
+            "Stretch film",
+            "Document wallets",
+        )
+    ]
+    invoice = make_invoice(
+        line_items=line_items,
+        subtotal=Decimal("1.65"),
+        tax_amount=Decimal("0.35"),
+        total=Decimal("2.00"),
+    )
+    result = validate_invoice(invoice, SUPPLIERS, PURCHASE_ORDERS, PROCESSED)
+    assert result.passed is True
+    assert result.exceptions == []
+
+
+def test_vendor_matching_ignores_diacritics() -> None:
+    suppliers = [
+        Supplier(vendor_id="V-003", name="Maison Lumiere SAS", country="FR")
+    ]
+    purchase_orders = [
+        PurchaseOrder(
+            po_number="PO-2026-003",
+            supplier_name="Maison Lumiere SAS",
+            currency="EUR",
+            authorized_amount=Decimal("3000.00"),
+        )
+    ]
+    invoice = make_invoice(
+        vendor_name="Maison Lumi\u00e8re SAS",
+        currency="EUR",
+        po_number="PO-2026-003",
+        line_items=[
+            {
+                "description": "Brand strategy workshop",
+                "quantity": Decimal("2"),
+                "unit_price": Decimal("500.00"),
+                "tax_rate": Decimal("0.20"),
+            }
+        ],
+        subtotal=Decimal("1000.00"),
+        tax_amount=Decimal("200.00"),
+        total=Decimal("1200.00"),
+    )
+    result = validate_invoice(invoice, suppliers, purchase_orders, [])
+    assert result.passed is True
+    assert result.exceptions == []
+
+
+def test_multiple_invoice_flag_blocks_validation() -> None:
+    result = validate_invoice(
+        make_invoice(multiple_invoices_detected=True),
+        SUPPLIERS,
+        PURCHASE_ORDERS,
+        PROCESSED,
+    )
+    assert result.passed is False
+    assert any(
+        item.code.value == "MULTIPLE_INVOICES_DETECTED"
+        for item in result.exceptions
+    )
+
+
+def test_bidi_control_in_vendor_name_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        make_invoice(vendor_name="Northbridge Office Supplies Ltd\u202e")

@@ -5,7 +5,7 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, DecimalException, InvalidOperation
 from typing import Any
 
 from .config import settings
@@ -51,6 +51,7 @@ JSON schema:
   "invoice_date": "YYYY-MM-DD" or null,
   "due_date": "YYYY-MM-DD" or null,
   "currency": "GBP" | "EUR" | "USD" or null,
+  "currency_conflict": true | false,
   "po_number": string or null,
   "subtotal": string or null,
   "tax_amount": string or null,
@@ -62,6 +63,9 @@ Rules:
 - Do not calculate or infer values that are not printed on the invoice.
 - Dates must be ISO format YYYY-MM-DD.
 - currency must be the 3-letter ISO code (GBP, EUR or USD).
+- Set currency_conflict to true when the currency symbol printed next to the
+  amounts disagrees with the printed currency code (for example "$" amounts on
+  a EUR-coded invoice), otherwise set it to false.
 - Numeric fields must be plain decimal strings without currency symbols or
   thousands separators, e.g. "1260.00".
 - Use null when a field is not shown.
@@ -110,21 +114,24 @@ def _clean_text(value: Any) -> str | None:
 
 
 def _clean_decimal(value: Any) -> Decimal | None:
+    def finite(number: Decimal) -> Decimal | None:
+        return number if number.is_finite() else None
+
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
         try:
-            return Decimal(str(value))
+            return finite(Decimal(str(value)))
         except InvalidOperation:
             return None
     text = str(value).strip().replace(",", "")
     text = re.sub(r"^[£€$]\s*", "", text)
     try:
-        return Decimal(text)
+        return finite(Decimal(text))
     except InvalidOperation:
         digits = re.sub(r"[^0-9.\-]", "", text)
         try:
-            return Decimal(digits) if digits else None
+            return finite(Decimal(digits)) if digits else None
         except InvalidOperation:
             return None
 
@@ -261,11 +268,24 @@ def _compare_fields(invoice: Invoice, data: dict[str, Any]) -> list[VisionReview
         observed_currency = observed_currency.upper()
     if expected_currency != observed_currency:
         add("currency", expected_currency, observed_currency)
+    raw_conflict = data.get("currency_conflict")
+    if raw_conflict is True or str(raw_conflict).strip().lower() == "true":
+        add(
+            "currency",
+            expected_currency,
+            "currency symbol conflicts with the printed currency code",
+        )
 
     for field in ("subtotal", "tax_amount", "total"):
         expected_amount = getattr(invoice, field)
         observed_amount = _clean_decimal(data.get(field))
-        if observed_amount is None or expected_amount != observed_amount:
+        try:
+            amounts_match = (
+                observed_amount is not None and expected_amount == observed_amount
+            )
+        except (DecimalException, ArithmeticError):
+            amounts_match = False
+        if not amounts_match:
             add(
                 field,
                 str(expected_amount),

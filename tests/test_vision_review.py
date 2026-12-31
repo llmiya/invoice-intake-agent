@@ -243,3 +243,35 @@ def test_vision_review_endpoint_rejects_non_pdf() -> None:
         files={"file": ("notes.txt", b"not an invoice", "text/plain")},
     )
     assert response.status_code == 415
+
+
+def test_vision_review_currency_conflict_flag_reports_mismatch() -> None:
+    invoice = Invoice.model_validate(INVOICE_PAYLOAD)
+    mismatches = vision_review._compare_fields(
+        invoice, {**HEADER_FIELDS, "currency_conflict": True}
+    )
+    assert any(item.field == "currency" for item in mismatches)
+
+
+def test_vision_review_endpoint_handles_signaling_nan(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_primary_extraction(monkeypatch, needs_review=False)
+    monkeypatch.setattr(
+        vision_review,
+        "settings",
+        replace(settings, vision_review_enabled=True, deepseek_api_key="test-key"),
+    )
+    monkeypatch.setattr(vision_review, "render_pdf_pages", lambda pdf_bytes, dpi: [b"page-image"])
+    monkeypatch.setattr(
+        vision_review,
+        "post_chat_completion",
+        lambda payload, headers, url: _vision_body({**HEADER_FIELDS, "total": "sNaN"}),
+    )
+    response = client.post(
+        "/api/invoices/vision-review?force=true",
+        files={"file": ("INV-2026-0101.pdf", SAMPLE_PDF.read_bytes(), "application/pdf")},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["vision_review"]["status"] == "mismatch"

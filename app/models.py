@@ -20,13 +20,44 @@ MAX_PO_NUMBER_LENGTH = 128
 MAX_LINE_DESCRIPTION_LENGTH = 512
 MAX_LINE_ITEMS = 200
 MAX_FILENAME_LENGTH = 255
-_DISCOUNT_DESCRIPTION_RE = re.compile(
-    r"\b(discount|rebate|credit|refund|adjustment)\b", re.IGNORECASE
+BIDI_CONTROL_CHARS = frozenset(
+    {
+        "\u061c",  # ARABIC LETTER MARK
+        "\u200e",  # LEFT-TO-RIGHT MARK
+        "\u200f",  # RIGHT-TO-LEFT MARK
+        *map(chr, range(0x202A, 0x202F)),
+        *map(chr, range(0x2066, 0x206A)),
+    }
+)
+
+_DISCOUNT_LABEL_RE = re.compile(
+    r"^(?:(?:loyalty|volume|early|prompt|bulk|trade|partner|customer|special|"
+    r"order|invoice|seasonal|clearance|member|introductory|year[- ]end)\s+)*"
+    r"(?:discounts?|rebates?|credits?|refunds?|adjustments?|treuerabatt|rabatt|"
+    r"remise|descuento|sconto|abattement|r[ée]duction)$",
+    re.IGNORECASE,
 )
 
 
+def contains_bidi_control(value: str | None) -> bool:
+    if not value:
+        return False
+    return any(char in BIDI_CONTROL_CHARS for char in value)
+
+
+def _is_discount_label(description: str) -> bool:
+    """Only concise, explicit discount/credit labels authorize a negative price.
+
+    A keyword anywhere in a longer phrase (for example "Credit card processing
+    fee", "No discount applied" or "Refund policy notice") is not a discount
+    authorization. Common localized labels are included for real invoices.
+    """
+    text = " ".join(description.strip().rstrip(".:;,").split())
+    return bool(_DISCOUNT_LABEL_RE.fullmatch(text))
+
+
 def _reject_control_characters(value: str | None) -> str | None:
-    """Reject C0/C1 controls and Unicode line/paragraph separators.
+    """Reject C0/C1 controls, bidi controls and Unicode line/paragraph separators.
 
     Leading/trailing whitespace is handled by the extraction normalizer; any
     control or line-breaking character that remains inside a field is a
@@ -34,8 +65,10 @@ def _reject_control_characters(value: str | None) -> str | None:
     """
     if value is not None and any(
         unicodedata.category(char) in {"Cc", "Zl", "Zp"} for char in value
-    ):
-        raise ValueError("must not contain control characters or line separators")
+    ) or contains_bidi_control(value):
+        raise ValueError(
+            "must not contain control characters, bidi controls or line separators"
+        )
     return value
 
 
@@ -58,6 +91,7 @@ class ExceptionCode(str, Enum):
     DUPLICATE_INVOICE = "DUPLICATE_INVOICE"
     INVALID_DATE = "INVALID_DATE"
     CURRENCY_SYMBOL_CONFLICT = "CURRENCY_SYMBOL_CONFLICT"
+    MULTIPLE_INVOICES_DETECTED = "MULTIPLE_INVOICES_DETECTED"
 
 
 class LineItem(BaseModel):
@@ -75,11 +109,9 @@ class LineItem(BaseModel):
 
     @model_validator(mode="after")
     def _negative_price_only_for_discount_lines(self) -> "LineItem":
-        if self.unit_price < 0 and not _DISCOUNT_DESCRIPTION_RE.search(
-            self.description
-        ):
+        if self.unit_price < 0 and not _is_discount_label(self.description):
             raise ValueError(
-                "negative unit_price is only allowed for discount/credit lines"
+                "negative unit_price requires an explicit discount/credit label"
             )
         return self
 
@@ -101,6 +133,8 @@ class Invoice(BaseModel):
     # currency code (for example "$" amounts on a EUR-coded invoice). It is
     # carried to /api/validate so the deterministic validator flags review.
     currency_symbol_conflict: bool = False
+    # Set when OCR sees more than one distinct invoice number in one upload.
+    multiple_invoices_detected: bool = False
 
     model_config = ConfigDict(extra="ignore")
 

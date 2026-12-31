@@ -208,3 +208,36 @@ def test_upload_rejects_line_separators_in_filename(filename: str) -> None:
         files={"file": (filename, b"%PDF-1.4", "application/pdf")},
     )
     assert response.status_code == 422
+
+
+def test_upload_rejects_bidi_control_in_filename() -> None:
+    response = client.post(
+        "/api/invoices/upload",
+        files={
+            "file": (
+                "invoice\u202efdp.exe.pdf",
+                b"%PDF-1.4 synthetic",
+                "application/pdf",
+            )
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_validate_endpoint_rejects_bidi_control_in_vendor() -> None:
+    invoice = {**VALID_INVOICE, "vendor_name": "Northbridge Office Supplies Ltd\u202e"}
+    assert client.post("/api/validate", json=invoice).status_code == 422
+
+
+def test_validate_endpoint_blocks_multiple_invoice_flag() -> None:
+    response = client.post(
+        "/api/validate",
+        json={**VALID_INVOICE, "multiple_invoices_detected": True},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["passed"] is False
+    assert any(
+        item["code"] == "MULTIPLE_INVOICES_DETECTED"
+        for item in payload["exceptions"]
+    )

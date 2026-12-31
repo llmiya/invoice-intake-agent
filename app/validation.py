@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import unicodedata
-from decimal import Decimal, DecimalException
+from decimal import Decimal, DecimalException, ROUND_HALF_UP
 
 from .models import (
     ExceptionCode,
@@ -74,6 +74,14 @@ def _strip_invisible(text: str) -> str:
     )
 
 
+def _strip_diacritics(text: str) -> str:
+    """Fold Latin-style diacritics for vendor matching (Lumière == Lumiere)."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(
+        char for char in decomposed if unicodedata.category(char) != "Mn"
+    )
+
+
 def _strip_identifier_marks(text: str) -> str:
     """Remove invisible combining marks (Mn/Me/Mc) and format/control chars."""
     return "".join(
@@ -95,7 +103,8 @@ def _fold_digits(text: str) -> str:
 
 def _norm_text(value: str | None) -> str:
     """Normalize a human-readable name for case/whitespace/Unicode-insensitive matching."""
-    text = unicodedata.normalize("NFKC", value or "").translate(_DASH_TRANSLATION)
+    text = _strip_diacritics(unicodedata.normalize("NFKC", value or ""))
+    text = text.translate(_DASH_TRANSLATION)
     return " ".join(_strip_invisible(text).split()).casefold()
 
 
@@ -134,6 +143,30 @@ def _line_sum(
         )
     except (DecimalException, ArithmeticError):
         return None
+
+
+def _line_tax_values(invoice: Invoice) -> tuple[Decimal | None, Decimal | None]:
+    """Return aggregate tax and the sum of per-line cent-rounded tax."""
+    try:
+        aggregate = sum(
+            (
+                item.quantity * item.unit_price * item.tax_rate
+                for item in invoice.line_items
+            ),
+            start=Decimal("0"),
+        )
+        per_line_rounded = sum(
+            (
+                (item.quantity * item.unit_price * item.tax_rate).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+                for item in invoice.line_items
+            ),
+            start=Decimal("0"),
+        )
+        return aggregate, per_line_rounded
+    except (DecimalException, ArithmeticError):
+        return None, None
 
 
 def _add(
@@ -176,6 +209,16 @@ def validate_invoice(
             "currency",
         )
 
+    if invoice.multiple_invoices_detected:
+        _add(
+            exceptions,
+            ExceptionCode.MULTIPLE_INVOICES_DETECTED,
+            "blocking",
+            "Multiple distinct invoice numbers were detected in one document; "
+            "split the document and review each invoice separately.",
+            "invoice_number",
+        )
+
     expected_subtotal = _line_sum(invoice, include_tax=False)
     if expected_subtotal is None:
         _add(
@@ -202,8 +245,8 @@ def validate_invoice(
             "subtotal",
         )
 
-    expected_tax = _line_sum(invoice, include_tax=True)
-    if expected_tax is None:
+    expected_tax, expected_tax_per_line = _line_tax_values(invoice)
+    if expected_tax is None and expected_tax_per_line is None:
         _add(
             exceptions,
             ExceptionCode.TAX_MISMATCH,
@@ -219,12 +262,24 @@ def validate_invoice(
             f"The stated tax amount is {invoice.tax_amount}; monetary amounts must be non-negative.",
             "tax_amount",
         )
-    elif _differs_beyond_tolerance(expected_tax, invoice.tax_amount):
+    elif not (
+        (
+            expected_tax is not None
+            and not _differs_beyond_tolerance(expected_tax, invoice.tax_amount)
+        )
+        or (
+            expected_tax_per_line is not None
+            and not _differs_beyond_tolerance(
+                expected_tax_per_line, invoice.tax_amount
+            )
+        )
+    ):
         _add(
             exceptions,
             ExceptionCode.TAX_MISMATCH,
             "blocking",
-            f"Calculated tax is {expected_tax}, but the stated tax is {invoice.tax_amount}.",
+            f"Calculated tax is {expected_tax} (or {expected_tax_per_line} with "
+            f"per-line cent rounding), but the stated tax is {invoice.tax_amount}.",
             "tax_amount",
         )
 

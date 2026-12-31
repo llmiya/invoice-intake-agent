@@ -27,6 +27,7 @@ from .models import (
     UploadResponse,
     ValidationResult,
     VisionReviewResponse,
+    contains_bidi_control,
 )
 from .reference import load_processed_invoices, load_purchase_orders, load_suppliers
 from .validation import validate_invoice
@@ -54,10 +55,13 @@ def _safe_filename(raw: str | None, default: str) -> str:
                 f"Filename is longer than the {MAX_FILENAME_LENGTH}-character limit."
             ),
         )
-    if any(unicodedata.category(char) in {"Cc", "Zl", "Zp"} for char in filename):
+    if (
+        any(unicodedata.category(char) in {"Cc", "Zl", "Zp"} for char in filename)
+        or contains_bidi_control(filename)
+    ):
         raise HTTPException(
             status_code=422,
-            detail="Filename contains control characters or line separators.",
+            detail="Filename contains control characters, bidi controls or line separators.",
         )
     return filename
 

@@ -1,0 +1,93 @@
+{
+  "TT-R3-FLD-001": {
+    "parse": "ok",
+    "currency_conflict": true,
+    "multiple_invoices": false,
+    "passed": false,
+    "needs_review": true,
+    "codes": [
+      "CURRENCY_SYMBOL_CONFLICT"
+    ]
+  },
+  "TT-R3-FLD-002": {
+    "parse": "ok",
+    "currency_conflict": true,
+    "multiple_invoices": false,
+    "passed": false,
+    "needs_review": true,
+    "codes": [
+      "CURRENCY_SYMBOL_CONFLICT"
+    ]
+  },
+  "TT-R3-FLD-003": {
+    "parse": "ok",
+    "currency_conflict": false,
+    "multiple_invoices": false,
+    "passed": true,
+    "needs_review": false,
+    "codes": []
+  },
+  "TT-R3-FLD-004": {
+    "parse": "ok",
+    "currency_conflict": false,
+    "multiple_invoices": false,
+    "passed": true,
+    "needs_review": false,
+    "codes": []
+  },
+  "TT-R3-FLD-005": {
+    "parse": "ok",
+    "currency_conflict": false,
+    "multiple_invoices": false,
+    "passed": true,
+    "needs_review": false,
+    "codes": []
+  },
+  "TT-R3-FLD-006": {
+    "parse": "ok",
+    "currency_conflict": false,
+    "multiple_invoices": false,
+    "passed": true,
+    "needs_review": false,
+    "codes": []
+  },
+  "TT-R3-OCR-001": {
+    "parse": "ok",
+    "currency_conflict": true,
+    "multiple_invoices": false,
+    "passed": false,
+    "needs_review": true,
+    "codes": [
+      "CURRENCY_SYMBOL_CONFLICT"
+    ]
+  },
+  "TT-R3-OCR-002": {
+    "parse": "ok",
+    "currency_conflict": false,
+    "multiple_invoices": false,
+    "passed": false,
+    "needs_review": true,
+    "codes": [
+      "VENDOR_NOT_IN_MASTER",
+      "PO_SUPPLIER_MISMATCH"
+    ]
+  },
+  "TT-R3-OCR-003": {
+    "parse": "ok",
+    "currency_conflict": false,
+    "multiple_invoices": true,
+    "passed": false,
+    "needs_review": true,
+    "codes": [
+      "MULTIPLE_INVOICES_DETECTED"
+    ]
+  },
+  "TT-R3-FLD-007": {
+    "parse": "ok",
+    "currency_conflict": false,
+    "multiple_invoices": false,
+    "passed": true,
+    "needs_review": false,
+    "codes": []
+  }
+}

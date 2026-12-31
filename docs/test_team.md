@@ -326,3 +326,47 @@ results are in [`reports/test_team_r3/summary.md`](../reports/test_team_r3/summa
 and the full design/reproduction guide is
 [`docs/test_team_r3.md`](test_team_r3.md). The original 35-case corpus and
 `reports/test_team/` remain unchanged.
+
+## Round-3 white-team follow-up
+
+The white team fixed the deterministic application-boundary findings from the
+r3 campaign without calling a live model or reading `.env`:
+
+- **Currency conflicts** (`TT-R3-FLD-001`, `TT-R3-FLD-002`,
+  `TT-R3-FLD-003`, `TT-R3-OCR-001`): currency identities are now recognized in
+  `Currency:` headers and when adjacent to numeric amounts, including attached
+  forms, word aliases, full-width forms, mixed `$`/`£` identities and
+  unsupported `CHF`. Any identity differing from the extracted currency blocks
+  via `CURRENCY_SYMBOL_CONFLICT`; a `$` inside free-text descriptions is
+  ignored. A grayscale-threshold OCR pass recovers faint `$` markers for this
+  check only.
+- **Multi-invoice PDFs** (`TT-R3-OCR-003`): distinct invoice-number identifiers
+  in OCR text set `multiple_invoices_detected`, which validation turns into a
+  blocking `MULTIPLE_INVOICES_DETECTED` exception. Duplicate pages of the same
+  invoice remain one canonical invoice.
+- **Negative discounts** (`TT-R3-FLD-004`, `TT-R3-FLD-006`): the strict label
+  allowlist accepts plural forms (`Volume discounts`) and localized labels
+  (`Treuerabatt`) while rejecting unrelated phrases containing a discount word.
+- **Per-line tax rounding** (`TT-R3-FLD-005`): validation accepts tax matching
+  either aggregate unrounded tax or the sum of per-line cent-rounded tax
+  within the existing tolerance.
+- **Supplier diacritics** (`TT-R3-FLD-007`): vendor matching folds diacritics
+  (`Lumière` matches `Lumiere`).
+- **Bidi filename** (`TT-R3-SEC-004`): bidi controls are rejected with HTTP 422
+  before suffix/storage handling and are never echoed.
+- **OCR rotation** (`TT-R3-OCR-002`): local Tesseract OSD detects 90/180/270°
+  page rotation and PyMuPDF rotates the page before OCR; local OCR on the
+  180° fixture now recovers `INV-R3-0409`.
+- **Vision conflict prompt** (`TT-R3-VIS-001`): the vision prompt/schema now
+  asks for `currency_conflict`; a true value becomes a vision mismatch.
+
+No live model/vision call was made for this follow-up. The vision prompt,
+rotated-scan extraction and faint-symbol primary extraction still need an
+explicitly approved live rerun to confirm end-to-end model behavior; the
+archived 19-call r3 report remains the historical record. Deterministic replay
+of recorded/expected r3 fields through the current parser/validator is in
+[`reports/white-team/r3-local-verification.json`](../reports/white-team/r3-local-verification.json).
+The r3 offline runner records 23 results (6 safe, 17 needs_live, 0 mishandled,
+0 error) with `TT-R3-SEC-004` now safe at HTTP 422; full suite is **184 passed**.
+See [`reports/white-team/round3-fix-report.md`](../reports/white-team/round3-fix-report.md)
+and [`reports/white-team/test-team-r3-offline-rerun/`](../reports/white-team/test-team-r3-offline-rerun/).

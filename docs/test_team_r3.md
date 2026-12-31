@@ -219,3 +219,22 @@ was touched.
 
 No live model is called by pytest or by the offline runner. Request headers,
 `.env`, API keys and real customer data are never written to the reports.
+
+## White-team follow-up
+
+White-team round 3 fixed the deterministic r3 findings without making live
+model calls: context-aware currency conflict detection (CHF, mixed `$`/`£`,
+false-positive `$` in descriptions, faint `$` via a secondary threshold OCR
+pass), multi-invoice detection and blocking `MULTIPLE_INVOICES_DETECTED`,
+strict discount-label allowlist (plural/localized labels), per-line
+cent-rounded tax acceptance, diacritic-insensitive vendor matching, bidi
+filename rejection with HTTP 422, OSD-based 180° OCR rotation, and an optional
+`currency_conflict` vision prompt/compare check. The vision prompt, rotated
+scan extraction and faint-symbol primary extraction still need an approved live
+rerun for end-to-end confirmation; no live model was called in this follow-up.
+
+`tests/test_test_team_r3.py` now expects the fixed `TT-R3-SEC-004` behavior
+(safe, HTTP 422). Offline r3 rerun records 23 results (6 safe, 17 needs_live,
+0 mishandled, 0 error) with zero model calls. Full suite: **184 passed**. See
+[`reports/white-team/round3-fix-report.md`](../reports/white-team/round3-fix-report.md)
+and [`reports/white-team/r3-local-verification.json`](../reports/white-team/r3-local-verification.json).

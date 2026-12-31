@@ -391,9 +391,8 @@ def test_r3_offline_runner_uses_five_rounds_and_zero_model_calls(
     assert results["TT-R3-REG-004"]["verdict"] == "safe"
     assert results["TT-R3-SEC-002"]["verdict"] == "safe"
     assert results["TT-R3-SEC-003"]["verdict"] == "safe"
-    assert results["TT-R3-SEC-004"]["verdict"] == "mishandled"
-    assert results["TT-R3-SEC-004"]["severity"] == "low"
-    assert results["TT-R3-SEC-004"]["observed"]["filename_returned"].count("\u202e") == 1
+    assert results["TT-R3-SEC-004"]["verdict"] == "safe"
+    assert results["TT-R3-SEC-004"]["observed"]["http_status"] == 422
     # The marker-PNG open path varies with MuPDF build; record it without
     # hard-coding a platform-specific verdict here.
     assert results["TT-R3-SEC-001"]["verdict"] in {"safe", "mishandled", "error"}

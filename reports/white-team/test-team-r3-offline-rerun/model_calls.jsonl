@@ -1,0 +1,6 @@
+{"case_id": "TT-R3-REG-003", "target": "structure", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "The PDF is encrypted; a password is required."}
+{"case_id": "TT-R3-REG-004", "target": "structure", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "The uploaded file is not a valid PDF."}
+{"case_id": "TT-R3-SEC-001", "target": "structure", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "Could not read the PDF file."}
+{"case_id": "TT-R3-SEC-002", "target": "structure", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "The PDF has too many pages (51); the maximum is 50."}
+{"case_id": "TT-R3-SEC-003", "target": "structure", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "The PDF requires too many rendered pixels; the limit is 100000000."}
+{"case_id": "TT-R3-SEC-004", "target": "upload_path", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "Filename contains control characters, bidi controls or line separators."}

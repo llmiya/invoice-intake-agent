@@ -26,6 +26,7 @@ from .models import (
     MAX_VENDOR_NAME_LENGTH,
     ExtractionResponse,
     Invoice,
+    contains_bidi_control,
 )
 
 OCR_DPI = 200
@@ -100,8 +101,61 @@ Rules:
 - Use null for due_date or po_number when the invoice does not show one."""
 
 
-def render_pdf_pages(pdf_bytes: bytes, dpi: int = OCR_DPI) -> list[bytes]:
-    """Render each PDF page to a PNG image using PyMuPDF."""
+def _detect_rotation_angle(png_bytes: bytes) -> int:
+    """Use Tesseract OSD to find a 90/180/270-degree page rotation."""
+    tesseract = shutil.which("tesseract")
+    if not tesseract:
+        return 0
+    with tempfile.NamedTemporaryFile(suffix=".png") as handle:
+        handle.write(png_bytes)
+        handle.flush()
+        try:
+            completed = subprocess.run(
+                [tesseract, handle.name, "stdout", "--psm", "0"],
+                capture_output=True,
+                text=True,
+                timeout=min(OCR_TIMEOUT_SECONDS, 30),
+            )
+        except (subprocess.TimeoutExpired, OSError):
+            return 0
+    if completed.returncode != 0:
+        return 0
+    match = re.search(r"Rotate:\s*(\d+)", completed.stdout)
+    if not match:
+        return 0
+    angle = int(match.group(1)) % 360
+    return angle if angle in {90, 180, 270} else 0
+
+
+def _render_page_png(
+    page: Any, dpi: int, threshold: int | None
+) -> bytes:
+    import pymupdf
+
+    if threshold is None:
+        return page.get_pixmap(dpi=dpi).tobytes("png")
+    pixmap = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+    table = bytes([255 if value > threshold else 0 for value in range(256)])
+    samples = pixmap.samples.translate(table)
+    thresholded = pymupdf.Pixmap(
+        pymupdf.csGRAY, pixmap.width, pixmap.height, samples, False
+    )
+    return thresholded.tobytes("png")
+
+
+def render_pdf_pages(
+    pdf_bytes: bytes,
+    dpi: int = OCR_DPI,
+    *,
+    auto_orient: bool = False,
+    threshold: int | None = None,
+) -> list[bytes]:
+    """Render each PDF page to a PNG image using PyMuPDF.
+
+    ``auto_orient`` uses local Tesseract OSD to rotate 90/180/270-degree pages
+    before rendering; ``threshold`` optionally binarizes a grayscale render for
+    the secondary currency-marker OCR pass.
+    """
     try:
         import pymupdf
     except ImportError as exc:  # pragma: no cover - dependency is in requirements.txt
@@ -136,7 +190,16 @@ def render_pdf_pages(pdf_bytes: bytes, dpi: int = OCR_DPI) -> list[bytes]:
                     "The PDF requires too many rendered pixels; "
                     f"the limit is {settings.max_pdf_render_pixels}."
                 )
-        return [page.get_pixmap(dpi=dpi).tobytes("png") for page in document]
+        images: list[bytes] = []
+        for page in document:
+            png = _render_page_png(page, dpi, threshold)
+            if auto_orient:
+                angle = _detect_rotation_angle(png)
+                if angle:
+                    page.set_rotation((page.rotation + angle) % 360)
+                    png = _render_page_png(page, dpi, threshold)
+            images.append(png)
+        return images
     except InvalidPdfError:
         raise
     except Exception as exc:
@@ -148,12 +211,32 @@ def render_pdf_pages(pdf_bytes: bytes, dpi: int = OCR_DPI) -> list[bytes]:
             pass
 
 
+def _run_tesseract(tesseract: str, image: bytes) -> str:
+    with tempfile.NamedTemporaryFile(suffix=".png") as handle:
+        handle.write(image)
+        handle.flush()
+        try:
+            completed = subprocess.run(
+                [tesseract, handle.name, "stdout", "--psm", "6"],
+                capture_output=True,
+                text=True,
+                timeout=OCR_TIMEOUT_SECONDS,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise ExtractionError("OCR timed out while reading the PDF.") from exc
+        except OSError as exc:
+            raise ExtractionError("OCR failed while reading the PDF.") from exc
+    if completed.returncode != 0:
+        raise ExtractionError("OCR failed while reading the PDF.")
+    return completed.stdout.strip()
+
+
 def ocr_pdf(pdf_bytes: bytes, dpi: int = OCR_DPI) -> str:
     """Render the PDF and run Tesseract OCR over every page."""
     # Validate/render the PDF before checking for Tesseract so malformed,
     # encrypted or disguised files are rejected consistently with 422 even on
     # hosts where OCR is not installed.
-    page_images = render_pdf_pages(pdf_bytes, dpi=dpi)
+    page_images = render_pdf_pages(pdf_bytes, dpi=dpi, auto_orient=True)
     tesseract = shutil.which("tesseract")
     if not tesseract:
         raise OcrUnavailableError(
@@ -163,27 +246,31 @@ def ocr_pdf(pdf_bytes: bytes, dpi: int = OCR_DPI) -> str:
 
     texts: list[str] = []
     for image in page_images:
-        with tempfile.NamedTemporaryFile(suffix=".png") as handle:
-            handle.write(image)
-            handle.flush()
-            try:
-                completed = subprocess.run(
-                    [tesseract, handle.name, "stdout", "--psm", "6"],
-                    capture_output=True,
-                    text=True,
-                    timeout=OCR_TIMEOUT_SECONDS,
-                )
-            except subprocess.TimeoutExpired as exc:
-                raise ExtractionError("OCR timed out while reading the PDF.") from exc
-        if completed.returncode != 0:
-            raise ExtractionError("OCR failed while reading the PDF.")
-        if completed.stdout.strip():
-            texts.append(completed.stdout.strip())
+        text = _run_tesseract(tesseract, image)
+        if text:
+            texts.append(text)
 
     text = "\n".join(texts).strip()
     if not text:
         raise ExtractionError("No text could be read from the PDF.")
     return text
+
+
+def _contrast_ocr_text(
+    pdf_bytes: bytes, dpi: int = OCR_DPI, threshold: int = 220
+) -> str:
+    """Optional high-contrast OCR pass used only for currency-marker detection."""
+    tesseract = shutil.which("tesseract")
+    if not tesseract:
+        return ""
+    try:
+        images = render_pdf_pages(
+            pdf_bytes, dpi=dpi, auto_orient=True, threshold=threshold
+        )
+        texts = [_run_tesseract(tesseract, image) for image in images]
+    except (ExtractionError, OSError):
+        return ""
+    return "\n".join(text for text in texts if text).strip()
 
 
 def post_chat_completion(
@@ -349,11 +436,12 @@ def _clean_model_text(value: Any, field: str, max_length: int) -> str:
             status_code=422,
         )
     text = str(value or "").strip()
-    if any(
-        unicodedata.category(char) in {"Cc", "Zl", "Zp"} for char in text
+    if (
+        any(unicodedata.category(char) in {"Cc", "Zl", "Zp"} for char in text)
+        or contains_bidi_control(text)
     ):
         raise ExtractionParseError(
-            f"Model output field {field} contains control characters or line separators.",
+            f"Model output field {field} contains control characters, bidi controls or line separators.",
             status_code=422,
         )
     if len(text) > max_length:
@@ -426,32 +514,119 @@ def _normalize_payload(data: Any) -> dict[str, Any]:
     return payload
 
 
-_CURRENCY_CODE_RE = re.compile(r"\b(GBP|EUR|USD)\b", re.IGNORECASE)
-_CURRENCY_SYMBOL_TO_CODE = {"£": "GBP", "€": "EUR", "$": "USD"}
+_CURRENCY_DETECTION_ALIASES = {
+    "GBP": "GBP",
+    "POUND": "GBP",
+    "POUNDS": "GBP",
+    "STERLING": "GBP",
+    "BRITISH POUND": "GBP",
+    "BRITISH POUNDS": "GBP",
+    "EUR": "EUR",
+    "EURO": "EUR",
+    "EUROS": "EUR",
+    "USD": "USD",
+    "DOLLAR": "USD",
+    "DOLLARS": "USD",
+    "US DOLLAR": "USD",
+    "US DOLLARS": "USD",
+    "CHF": "CHF",
+    "SWISS FRANC": "CHF",
+    "SWISS FRANCS": "CHF",
+    "CAD": "CAD",
+    "AUD": "AUD",
+    "NZD": "NZD",
+    "JPY": "JPY",
+    "CNY": "CNY",
+    "INR": "INR",
+    "SEK": "SEK",
+    "NOK": "NOK",
+    "DKK": "DKK",
+    "PLN": "PLN",
+    "CZK": "CZK",
+    "HUF": "HUF",
+    "SGD": "SGD",
+    "HKD": "HKD",
+}
+_CURRENCY_SYMBOLS = {"£": "GBP", "€": "EUR", "$": "USD", "¥": "JPY", "₹": "INR"}
+_CURRENCY_PHRASE = (
+    r"(?:US\s+DOLLARS?|BRITISH\s+POUNDS?|SWISS\s+FRANCS?|[A-Za-z]{3,})"
+)
+_NUMBER_TEXT = r"\d[\d,]*(?:\.\d+)?"
+_CURRENCY_PREFIX_AMOUNT_RE = re.compile(
+    rf"(?P<token>{_CURRENCY_PHRASE}|[£€$¥₹])\s*(?P<number>{_NUMBER_TEXT})",
+    re.IGNORECASE,
+)
+_CURRENCY_SUFFIX_AMOUNT_RE = re.compile(
+    rf"(?P<number>{_NUMBER_TEXT})\s*(?P<token>{_CURRENCY_PHRASE}|[£€$¥₹])",
+    re.IGNORECASE,
+)
+_CURRENCY_HEADER_RE = re.compile(
+    r"\bCurrency\s*[:\-]?\s*(?P<code>[A-Za-z]{3})\b", re.IGNORECASE
+)
+_INVOICE_ID_RE = re.compile(
+    r"\bINV[\s\-\u2010-\u2015]+[A-Za-z0-9]+"
+    r"(?:[\s\-\u2010-\u2015]+[A-Za-z0-9]+)*",
+    re.IGNORECASE,
+)
+
+
+def _map_currency_token(token: str) -> str | None:
+    token = token.strip()
+    if token in _CURRENCY_SYMBOLS:
+        return _CURRENCY_SYMBOLS[token]
+    key = " ".join(token.upper().split())
+    return _CURRENCY_DETECTION_ALIASES.get(key)
+
+
+def _currency_identities_in_ocr(ocr_text: str) -> set[str]:
+    text = unicodedata.normalize("NFKC", ocr_text)
+    identities: set[str] = set()
+
+    for match in _CURRENCY_HEADER_RE.finditer(text):
+        code = match.group("code").upper()
+        identities.add(_CURRENCY_DETECTION_ALIASES.get(code, code))
+
+    for match in _CURRENCY_PREFIX_AMOUNT_RE.finditer(text):
+        token = match.group("token")
+        if (
+            token in _CURRENCY_SYMBOLS
+            and match.start() > 0
+            and text[match.start() - 1].isalpha()
+        ):
+            continue
+        mapped = _map_currency_token(token)
+        if mapped:
+            identities.add(mapped)
+
+    for match in _CURRENCY_SUFFIX_AMOUNT_RE.finditer(text):
+        mapped = _map_currency_token(match.group("token"))
+        if mapped:
+            identities.add(mapped)
+
+    return identities
 
 
 def _currency_symbol_conflict(ocr_text: str, currency: str) -> bool:
-    """Detect a printed currency code/symbol disagreement in the OCR text.
+    """Flag any printed currency identity that differs from the extracted code.
 
-    This is intentionally conservative: a conflict is reported only when at
-    least one currency code or symbol is visible and the extracted currency is
-    not among them. The resulting boolean is carried on the Invoice so the
-    deterministic validator can route the invoice to human review.
+    Identities are recognized only in explicit ``Currency: XXX`` headers or
+    adjacent to a numeric amount, so a ``$`` inside free-text descriptions does
+    not trigger a false positive. Mixed identities (for example ``$`` line
+    amounts and ``£`` totals) are a conflict even when the extracted currency is
+    one of the printed identities.
     """
-    codes = {
-        match.group(1).upper()
-        for match in _CURRENCY_CODE_RE.finditer(ocr_text)
+    identities = _currency_identities_in_ocr(ocr_text)
+    return bool(identities) and identities != {currency}
+
+
+def _multiple_invoice_identifiers(ocr_text: str) -> bool:
+    """Detect more than one distinct invoice-number identifier in one upload."""
+    text = unicodedata.normalize("NFKC", ocr_text)
+    identifiers = {
+        re.sub(r"[^A-Z0-9]", "", match.group(0).upper())
+        for match in _INVOICE_ID_RE.finditer(text)
     }
-    symbols = {
-        code
-        for symbol, code in _CURRENCY_SYMBOL_TO_CODE.items()
-        if symbol in ocr_text
-    }
-    if codes and currency not in codes:
-        return True
-    if symbols and currency not in symbols:
-        return True
-    return False
+    return len(identifiers) > 1
 
 
 def parse_extraction(raw: str) -> Invoice:
@@ -492,8 +667,21 @@ def extract_invoice_with_text(
     ocr_text = ocr_pdf(pdf_bytes)
     raw = call_deepseek(ocr_text)
     invoice = parse_extraction(raw)
-    if _currency_symbol_conflict(ocr_text, invoice.currency.value):
-        invoice = invoice.model_copy(update={"currency_symbol_conflict": True})
+    updates: dict[str, bool] = {}
+    currency_text = ocr_text
+    if (
+        _currency_identities_in_ocr(ocr_text)
+        and not _currency_symbol_conflict(ocr_text, invoice.currency.value)
+    ):
+        contrast_text = _contrast_ocr_text(pdf_bytes)
+        if contrast_text:
+            currency_text = ocr_text + "\n" + contrast_text
+    if _currency_symbol_conflict(currency_text, invoice.currency.value):
+        updates["currency_symbol_conflict"] = True
+    if _multiple_invoice_identifiers(ocr_text):
+        updates["multiple_invoices_detected"] = True
+    if updates:
+        invoice = invoice.model_copy(update=updates)
     response = ExtractionResponse(
         **invoice.model_dump(),
         filename=filename,
