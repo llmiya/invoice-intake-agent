@@ -16,12 +16,22 @@ UPLOAD_DIR = DATA_DIR / "uploads"
 load_dotenv(PROJECT_ROOT / ".env")
 
 
+def _env_flag(name: str, default: bool = False) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 @dataclass(frozen=True)
 class Settings:
     llm_provider: str = os.getenv("LLM_PROVIDER", "deepseek")
     model_name: str = os.getenv("MODEL_NAME", "deepseek-chat")
     deepseek_api_key: str = os.getenv("DEEPSEEK_API_KEY", "")
     deepseek_base_url: str = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
+    vision_model: str = os.getenv("VISION_MODEL", "deepseek-flash")
+    vision_review_enabled: bool = _env_flag("VISION_REVIEW_ENABLED", False)
+    vision_min_ocr_chars: int = int(os.getenv("VISION_MIN_OCR_CHARS", "200"))
     database_url: str = os.getenv("DATABASE_URL", f"sqlite:///{DATA_DIR / 'app.db'}")
 
 

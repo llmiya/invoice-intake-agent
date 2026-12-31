@@ -105,3 +105,25 @@ class ExtractionResponse(Invoice):
     filename: str
     model: str
     ocr_engine: str = "tesseract"
+
+
+class VisionReviewMismatch(BaseModel):
+    field: str
+    extracted: str | None = None
+    from_image: str | None = None
+
+
+class VisionReviewResult(BaseModel):
+    status: Literal["match", "mismatch"]
+    model: str
+    reviewed_fields: list[str]
+    mismatches: list[VisionReviewMismatch]
+    image_count: int
+
+
+class VisionReviewResponse(BaseModel):
+    triggered: bool
+    trigger_reasons: list[str]
+    invoice: ExtractionResponse
+    validation: ValidationResult
+    vision_review: VisionReviewResult | None = None

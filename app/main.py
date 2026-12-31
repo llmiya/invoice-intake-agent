@@ -9,10 +9,21 @@ from starlette.concurrency import run_in_threadpool
 
 from . import __version__
 from .config import UPLOAD_DIR
-from .extraction import ExtractionError, extract_invoice_from_pdf
-from .models import ExtractionResponse, Invoice, UploadResponse, ValidationResult
+from .extraction import (
+    ExtractionError,
+    extract_invoice_from_pdf,
+    extract_invoice_with_text,
+)
+from .models import (
+    ExtractionResponse,
+    Invoice,
+    UploadResponse,
+    ValidationResult,
+    VisionReviewResponse,
+)
 from .reference import load_processed_invoices, load_purchase_orders, load_suppliers
 from .validation import validate_invoice
+from .vision_review import decide_vision_review, review_invoice_with_vision
 
 
 app = FastAPI(
@@ -94,5 +105,58 @@ async def extract_invoice(file: UploadFile = File(...)) -> ExtractionResponse:
 
     try:
         return await run_in_threadpool(extract_invoice_from_pdf, content, filename)
+    except ExtractionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@app.post("/api/invoices/vision-review", response_model=VisionReviewResponse)
+async def vision_review_invoice(
+    file: UploadFile = File(...),
+    force: bool = False,
+) -> VisionReviewResponse:
+    """Run extraction + validation and, only when triggered, a second-pass
+    vision check against the rendered invoice images.
+
+    `force=true` requests the vision check explicitly, but the global
+    VISION_REVIEW_ENABLED switch still has to be on (privacy/cost guard).
+    """
+    filename = Path(file.filename or "invoice.pdf").name
+    suffix = Path(filename).suffix.lower()
+    if suffix != ".pdf":
+        raise HTTPException(status_code=415, detail="Only PDF files are supported for extraction.")
+
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File is larger than the 10 MB upload limit.")
+    if not content:
+        raise HTTPException(status_code=422, detail="The uploaded file is empty.")
+
+    try:
+        extraction, ocr_text = await run_in_threadpool(
+            extract_invoice_with_text, content, filename
+        )
+        validation = validate_invoice(
+            extraction,
+            suppliers=load_suppliers(),
+            purchase_orders=load_purchase_orders(),
+            processed_invoices=load_processed_invoices(),
+        )
+        decision = decide_vision_review(validation, ocr_text=ocr_text, force=force)
+        if not decision.should_review:
+            return VisionReviewResponse(
+                triggered=False,
+                trigger_reasons=decision.reasons,
+                invoice=extraction,
+                validation=validation,
+                vision_review=None,
+            )
+        review = await run_in_threadpool(review_invoice_with_vision, content, extraction)
+        return VisionReviewResponse(
+            triggered=True,
+            trigger_reasons=decision.reasons,
+            invoice=extraction,
+            validation=validation,
+            vision_review=review,
+        )
     except ExtractionError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

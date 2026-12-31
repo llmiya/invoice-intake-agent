@@ -21,7 +21,7 @@ This repository is the Day 4 milestone of a portfolio project for UK/EU operatio
 - **20 synthetic invoice PDFs** across 3 layouts and 3 currencies
 - **20 ground-truth JSON files** with expected fields and expected exception codes
 - Supplier master, purchase orders, and processed-invoice ledger
-- **31 passing tests** (validation + API + extraction + evaluation; extraction tests mock OCR/model calls and never need a real API key)
+- **41 passing tests** (validation + API + extraction + evaluation + vision review; tests mock OCR/model calls and never need a real API key)
 - **20/20 invoice labels match the validation engine**
 
 ## Architecture
@@ -46,6 +46,7 @@ Source / feedback loop:
 - **Review** is where low-confidence or blocked invoices go.
 - **Export** produces a CSV or mock accounting-system payload.
 - **Evals** run on the ground-truth set before any claim is made about quality.
+- **Vision review (optional):** a separate second-pass check compares header and amount fields, read independently from the rendered page images by `deepseek-flash`, with the primary extraction. It is disabled by default, triggers only on flagged invoices (or `force=true`), and never overwrites deterministic validation.
 
 ## Quickstart
 
@@ -132,6 +133,27 @@ Writes `reports/day03_extraction.json`: 20 records, one per PDF, with `invoice_i
 
 Reads `reports/day03_extraction.json` and `data/ground_truth/*.json`, then writes `reports/day04_accuracy.md` (per-field correct/total/accuracy) and `reports/day04_failures.json` (every mismatch with `invoice_id`, `expected`, `actual`). The command needs no API key. Numeric fields are compared as `Decimal` values, so trailing zeros (`210.0000` vs `210.00`) are not failures; they are listed separately as representation differences. See [docs/eval.md](docs/eval.md) for scoring rules, output schema and full reproduction steps.
 
+### Optional second-pass vision review
+
+The vision review is a separate opt-in module (`app/vision_review.py`). It does not change the primary extraction pipeline. When `VISION_REVIEW_ENABLED=true` and a trigger fires, it asks `deepseek-flash` to read the rendered invoice images independently, then compares 9 header/amount fields with the primary extraction.
+
+```bash
+# Enable in .env first: VISION_REVIEW_ENABLED=true
+curl -s -X POST "http://127.0.0.1:8000/api/invoices/vision-review?force=true" \
+  -F 'file=@data/invoices/INV-2026-0101.pdf'
+```
+
+The standalone trigger function is `decide_vision_review(validation, ocr_text=None, force=False, enabled=None)`. It returns `should_review` and `reasons`:
+
+- `vision_review_disabled` — `VISION_REVIEW_ENABLED` is false (default); nothing is sent to the vision model
+- `forced` — caller passed `force=true`
+- `validation_needs_review` — deterministic validation returned a blocking or warning exception
+- `ocr_text_short` — OCR text is shorter than `VISION_MIN_OCR_CHARS` (default 200)
+
+The endpoint response contains `triggered`, `trigger_reasons`, `invoice`, `validation` and `vision_review` (`status: match | mismatch`, `mismatches[]` with `extracted` and `from_image`, `reviewed_fields`, `model`, `image_count`). Mismatches are for human review; the vision pass never changes the deterministic validation result or auto-overwrites fields. Version 1 reviews only the 9 header/amount fields; line items remain covered by primary extraction + validation.
+
+**Data boundary:** enabling this feature sends the rendered invoice page images (150 dpi) to the DeepSeek API, in addition to the OCR text. Keep the public demo on synthetic data only. Configuration: `VISION_MODEL` (default `deepseek-flash`), `VISION_REVIEW_ENABLED` (default `false`), `VISION_MIN_OCR_CHARS` (default `200`).
+
 ### Validation and upload examples
 
 Validate a structured invoice:
@@ -163,6 +185,7 @@ curl -X POST http://127.0.0.1:8000/api/invoices/upload \
 app/
   main.py          FastAPI routes (health, validate, upload, extract)
   extraction.py    PDF render + OCR + DeepSeek call + output normalization
+  vision_review.py optional second-pass image review + trigger function
   models.py        Pydantic/domain models
   reference.py     loads master data and ledgers
   validation.py    deterministic finance rules
@@ -197,6 +220,7 @@ tests/
   test_api.py          FastAPI endpoint tests
   test_extraction.py   extraction parsing, normalization and endpoint tests
   test_evaluation.py   scoring rules, failure reporting and report generation
+  test_vision_review.py trigger rules, image comparison and endpoint tests
 ```
 
 ## Dataset
@@ -231,7 +255,7 @@ Current results (2026-12-31, development set of 20 synthetic invoices):
 
 | Check | Result |
 |---|---:|
-| Unit/API tests | 31 passed |
+| Unit/API tests | 41 passed |
 | Invoice labels checked against validation | 20 / 20 PASS |
 | PDFs extracted into valid structured output | 20 / 20 |
 | Field checks vs ground truth (11 header/amount fields + 4 per line-item row) | 380 / 380 (100.0%) |
@@ -250,6 +274,7 @@ See [docs/eval.md](docs/eval.md) for the planned metrics and the exact extractio
 
 - **Day 3 (done):** PDF field extraction with DeepSeek, batch run over 20 invoices, API tests, README
 - **Day 4 (done):** field-level evaluation report against ground truth (380/380 on the synthetic dev set), evaluation tests and reproduction doc; no failed fields to repair
+- **Vision review (2026-12-31):** optional `deepseek-flash` second-pass review against rendered page images, with independent trigger function and endpoint; live check on synthetic sample matched all 9 fields
 - **Day 5:** human-review queue UI, confidence thresholds
 - **Day 6:** approval flow, audit log, CSV export
 - **Day 7–9:** Docker Compose + PostgreSQL + Redis/worker on Alibaba Cloud, GitHub Actions deploy, Caddy HTTPS, backups/logging
@@ -265,4 +290,4 @@ See [docs/eval.md](docs/eval.md) for the planned metrics and the exact extractio
 
 ## Status
 
-**Day 4 complete:** field-level evaluation script, accuracy report (20 invoices, 380 field checks, 0 failures), evaluation tests (31 passed), reproduction doc and updated README. No prompt/parser changes were made because the synthetic development set had no failed fields. Next: Day 5 human-review queue UI.
+**Day 4 complete:** field-level evaluation script, accuracy report (20 invoices, 380 field checks, 0 failures), evaluation tests (41 passed), reproduction doc and updated README. Optional second-pass vision review was added 2026-12-31. No prompt/parser changes were made because the synthetic development set had no failed fields. Next: Day 5 human-review queue UI.

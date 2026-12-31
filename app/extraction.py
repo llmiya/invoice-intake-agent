@@ -140,7 +140,7 @@ def ocr_pdf(pdf_bytes: bytes, dpi: int = OCR_DPI) -> str:
     return text
 
 
-def _post_chat_completion(
+def post_chat_completion(
     payload: dict[str, Any], headers: dict[str, str], url: str
 ) -> dict[str, Any]:
     last_error: Exception | None = None
@@ -191,7 +191,7 @@ def call_deepseek(ocr_text: str) -> str:
         "Content-Type": "application/json",
         "Authorization": f"Bearer {api_key}",
     }
-    body = _post_chat_completion(payload, headers, url)
+    body = post_chat_completion(payload, headers, url)
     try:
         content = body["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
@@ -364,16 +364,25 @@ def parse_extraction(raw: str) -> Invoice:
         ) from exc
 
 
-def extract_invoice_from_pdf(
+def extract_invoice_with_text(
     pdf_bytes: bytes, filename: str = "invoice.pdf"
-) -> ExtractionResponse:
-    """OCR a PDF, extract invoice fields with DeepSeek, and return validated fields."""
+) -> tuple[ExtractionResponse, str]:
+    """OCR a PDF and return the extracted fields plus the raw OCR text."""
     ocr_text = ocr_pdf(pdf_bytes)
     raw = call_deepseek(ocr_text)
     invoice = parse_extraction(raw)
-    return ExtractionResponse(
+    response = ExtractionResponse(
         **invoice.model_dump(),
         filename=filename,
         model=settings.model_name,
         ocr_engine="tesseract",
     )
+    return response, ocr_text
+
+
+def extract_invoice_from_pdf(
+    pdf_bytes: bytes, filename: str = "invoice.pdf"
+) -> ExtractionResponse:
+    """OCR a PDF, extract invoice fields with DeepSeek, and return validated fields."""
+    response, _ = extract_invoice_with_text(pdf_bytes, filename)
+    return response
