@@ -1274,25 +1274,26 @@ def build_round1_cases() -> list[dict[str, Any]]:
     cases.append(
         _multi_case(
             "RT-C01-OBS-MULTI-REF-001",
-            "observation: a single invoice that references another invoice number is blocked as multiple",
+            "observation: a single invoice referencing another invoice number in a Credit note footer",
             (
                 "Invoice no. INV-2026-0301 total 120.00\n"
                 "Credit note for INV-2026-0101 total 100.00\n"
                 "Currency: GBP\nTOTAL 120.00"
             ),
-            expect_block=True,
+            expect_block=False,
             expected_safe_behavior=(
-                "The conservative multi-invoice heuristic blocks the document "
-                "for review when two distinct INV numbers appear."
+                "A Credit-note reference in a single invoice footer is a "
+                "reference, not a second invoice; campaign-02 refined the "
+                "multi-invoice heuristic to ignore explicit reference phrases."
             ),
             observation={
                 "assessment": "by_design",
                 "severity": "low",
                 "note": (
-                    "CONSERVATIVE BY DESIGN: an invoice that merely references a "
-                    "prior invoice number in its text is blocked as "
-                    "MULTIPLE_INVOICES_DETECTED; a false-positive review cost, "
-                    "fail-closed rather than silent approval."
+                    "UPDATED BY CAMPAIGN-02: the old conservative false positive "
+                    "for 'Credit note for INV-...' is intentionally removed; "
+                    "explicit reference phrases are not counted as a second "
+                    "invoice."
                 ),
             },
         )

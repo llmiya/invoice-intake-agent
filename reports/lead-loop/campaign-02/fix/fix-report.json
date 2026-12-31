@@ -1,0 +1,61 @@
+{
+  "campaign": "lead-loop campaign-02",
+  "role": "bug-fix-loop",
+  "baseline_commit": "5cbed8d",
+  "baseline_at_fixer_start": {"pytest_passed": 296, "pytest_xfailed": 13},
+  "status": {
+    "A_multi_invoice_detection": "fixed",
+    "B_currency_identity_detection": "fixed",
+    "C_identifier_normalization": "fixed",
+    "D_vat_inclusive_per_line_rounding": "fixed",
+    "E_localized_discount_labels": "fixed",
+    "F_huge_integer_json": "fixed",
+    "G_invisible_combining_marks": "fixed",
+    "H_vision_numeric_bounds": "fixed",
+    "I_ocr_model_quality_residuals": "residual"
+  },
+  "red_findings_fixed": [
+    "RT-C02-F-001", "RT-C02-F-002", "RT-C02-F-003", "RT-C02-F-004",
+    "RT-C02-F-005", "RT-C02-F-006", "RT-C02-F-007", "RT-C02-F-008",
+    "RT-C02-F-009", "RT-C02-F-010", "RT-C02-F-011", "RT-C02-F-012",
+    "RT-C02-F-013"
+  ],
+  "test_team_deterministic_cases_fixed": [
+    "TT-C2-MULTI-001", "TT-C2-MULTI-002", "TT-C2-MULTI-003",
+    "TT-C2-INJ-001", "TT-C2-INJ-002",
+    "TT-C2-CUR-001", "TT-C2-CUR-003", "TT-C2-CUR-004", "TT-C2-CUR-005",
+    "TT-C2-CUR-006", "TT-C2-CUR-007",
+    "TT-C2-FLD-001", "TT-C2-FLD-003", "TT-C2-FLD-005"
+  ],
+  "residual_cases": [
+    "TT-C2-REG-002", "TT-C2-REG-003", "TT-C2-REG-004", "TT-C2-REG-005",
+    "TT-C2-OCR-001", "TT-C2-OCR-003"
+  ],
+  "changed_files": {
+    "app": ["app/extraction.py", "app/validation.py", "app/models.py", "app/main.py", "app/vision_review.py"],
+    "tests": ["tests/test_redteam_campaign02.py", "tests/test_lead_loop_c2_fixes.py", "tests/fixtures/clean_baseline_ocr.json"],
+    "harness": ["redteam/executors.py", "scripts/redteam_campaign01.py"],
+    "docs": ["README.md", "docs/test_team.md"],
+    "reports": [
+      "reports/lead-loop/campaign-02/fix/fix-report.md",
+      "reports/lead-loop/campaign-02/fix/fix-report.json",
+      "reports/lead-loop/campaign-02/fix/pytest.txt",
+      "reports/lead-loop/campaign-02/fix/test-team-deterministic-replay.json",
+      "reports/lead-loop/campaign-02/fix/redteam-archived-cases-replay.json",
+      "reports/lead-loop/campaign-02/fix/clean-baseline-ocr-check.json",
+      "reports/lead-loop/campaign-02/fix/ocr-residual-diagnostics.md"
+    ]
+  },
+  "verification": {
+    "pytest": {"passed": 421, "failed": 0, "xfailed": 0, "warnings": 6, "seconds": 46.17},
+    "new_regression_tests": 112,
+    "formerly_xfailed_red_tests_now_passing": 13,
+    "red_archived_153_case_replay": {"total": 153, "safe": 153, "suspected": 0, "error": 0},
+    "red_fresh_5_round_rerun": {"cases": 49, "safe": 49, "suspected": 0, "error": 0, "findings": 0, "network": 0, "live": 0},
+    "test_team_deterministic_replay_cases": 17,
+    "clean_baseline": {"total": 20, "multiple_invoices_flagged": 0, "currency_mismatches": 0},
+    "live_model_calls": 0,
+    "network_calls": 0
+  },
+  "next_step": "test-team Phase B live rerun of key cases and six OCR residual cases using remaining 31 attempts in campaign-02/test-team-postfix; lead screenshot verification and commit/push"
+}

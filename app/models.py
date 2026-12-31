@@ -29,6 +29,16 @@ BIDI_CONTROL_CHARS = frozenset(
         *map(chr, range(0x2066, 0x206A)),
     }
 )
+INVISIBLE_MARKS = frozenset(
+    {
+        "\u034f",  # combining grapheme joiner
+        "\u180b", "\u180c", "\u180d", "\u180f",  # Mongolian variation selectors
+        "\u20e3",  # combining enclosing keycap
+        *map(chr, range(0xFE00, 0xFE10)),  # variation selectors 1-16
+        *map(chr, range(0xE0100, 0xE01F0)),  # variation selectors supplement
+        "\u115f", "\u1160", "\u3164", "\uffa0",  # Hangul fillers (Lo)
+    }
+)
 
 _DISCOUNT_LABEL_RE = re.compile(
     r"^(?:(?:loyalty|volume|early|prompt|payment|bulk|trade|partner|customer|"
@@ -37,7 +47,8 @@ _DISCOUNT_LABEL_RE = re.compile(
     r"quality|late|short|over|under)\s+)*"
     r"(?:discounts?|rebates?|credits?|refunds?|adjustments?|allowances?|"
     r"retentions?|write[- ]?offs?|settlements?|treuerabatt|rabatt|remise|"
-    r"descuento|sconto|abattement|r[ée]duction)$",
+    r"descuento|sconto|abattement|r[ée]duction|skonto|skontoabzug|korting|"
+    r"kortingskorting)$",
     re.IGNORECASE,
 )
 
@@ -59,6 +70,12 @@ def contains_bidi_control(value: str | None) -> bool:
     if not value:
         return False
     return any(char in BIDI_CONTROL_CHARS for char in value)
+
+
+def contains_invisible_mark(value: str | None) -> bool:
+    if not value:
+        return False
+    return any(char in INVISIBLE_MARKS for char in value)
 
 
 def _is_discount_label(description: str) -> bool:
@@ -100,6 +117,8 @@ def _reject_control_characters(
             )
         if category == "Cf" and not allow_format_characters:
             raise ValueError("must not contain invisible format characters")
+    if not allow_format_characters and contains_invisible_mark(value):
+        raise ValueError("must not contain invisible combining or filler characters")
     return value
 
 

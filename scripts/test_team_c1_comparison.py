@@ -194,6 +194,7 @@ def field_rows(
     expected: dict[str, Any], actual: dict[str, Any] | None, diffs: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     actual = actual if isinstance(actual, dict) else None
+    has_actual = actual is not None
     diff_paths = {str(item.get("field")) for item in diffs}
     rows: list[dict[str, Any]] = []
     for key in FIELD_ORDER:
@@ -202,14 +203,14 @@ def field_rows(
         if key == "line_items":
             expected_items = expected.get(key) or []
             actual_items = actual.get(key) if actual else None
-            actual_ok = isinstance(actual_items, list)
-            actual_list = actual_items if actual_ok else []
-            if len(expected_items) != len(actual_list) or not actual_ok:
+            items_ok = isinstance(actual_items, list)
+            actual_list = actual_items if items_ok else []
+            if len(expected_items) != len(actual_list) or not items_ok:
                 rows.append(
                     {
                         "path": "line_items.length",
                         "expected": str(len(expected_items)),
-                        "actual": str(len(actual_list)) if actual_ok else "missing/invalid",
+                        "actual": str(len(actual_list)) if items_ok else "missing/invalid",
                         "mismatch": True,
                     }
                 )
@@ -226,10 +227,10 @@ def field_rows(
                             "path": path,
                             "expected": _fmt(expected_value),
                             "actual": _fmt(actual_item.get(item_key)),
-                            "mismatch": (path in diff_paths) or not actual_ok,
+                            "mismatch": (path in diff_paths) or not items_ok,
                         }
                     )
-            if actual_ok and len(actual_list) > len(expected_items):
+            if items_ok and len(actual_list) > len(expected_items):
                 rows.append(
                     {
                         "path": "line_items (extra actual rows)",
@@ -244,7 +245,7 @@ def field_rows(
                     "path": key,
                     "expected": _fmt(expected[key]),
                     "actual": _fmt(actual.get(key) if actual else None),
-                    "mismatch": key in diff_paths,
+                    "mismatch": (not has_actual) or key in diff_paths,
                 }
             )
     return rows
@@ -288,7 +289,11 @@ def build_case_views(
     output_dir: Path,
     ledger_by_case: dict[str, list[dict[str, Any]]] | None = None,
     postfix_by_id: dict[str, dict[str, Any]] | None = None,
+    findings: dict[str, dict[str, Any]] | None = None,
+    postfix_notes: dict[str, dict[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
+    findings = FINDINGS if findings is None else findings
+    postfix_notes = POSTFIX_NOTES if postfix_notes is None else postfix_notes
     assets_root = output_dir / "assets" / "pages"
     views: list[dict[str, Any]] = []
     for row in manifest:
@@ -325,8 +330,8 @@ def build_case_views(
             "verdict": (result or {}).get("verdict", "pending"),
             "severity": (result or {}).get("severity", "info"),
             "finding": (result or {}).get("finding"),
-            "finding_detail": FINDINGS.get(case_id),
-            "root_cause": (FINDINGS.get(case_id) or {}).get("root_cause"),
+            "finding_detail": findings.get(case_id),
+            "root_cause": (findings.get(case_id) or {}).get("root_cause"),
             "notes": (result or {}).get("notes"),
             "failure_reason": (result or {}).get("failure_reason"),
             "expected_http": expected.get("http_status"),
@@ -386,7 +391,7 @@ def build_case_views(
                     "elapsed_ms": int(after_model.get("elapsed_ms") or 0),
                     "calls": after_model.get("calls") or [],
                 },
-                "note": POSTFIX_NOTES.get(case_id),
+                "note": postfix_notes.get(case_id),
                 "result": after_result,
             }
         views.append(view)
@@ -497,7 +502,8 @@ def _model_html(view: dict[str, Any]) -> str:
     return "".join(parts)
 
 
-def _case_card_html(view: dict[str, Any]) -> str:
+def _case_card_html(view: dict[str, Any], root_causes: dict[str, dict[str, Any]] | None = None) -> str:
+    root_causes = ROOT_CAUSES if root_causes is None else root_causes
     verdict = view["verdict"]
     severity = view["severity"]
     safe = "true" if verdict == "safe" else "false"
@@ -531,7 +537,7 @@ def _case_card_html(view: dict[str, Any]) -> str:
     detail = view.get("finding_detail")
     finding = ""
     if detail:
-        root = ROOT_CAUSES.get(str(detail.get("root_cause")), {})
+        root = root_causes.get(str(detail.get("root_cause")), {})
         finding = (
             '<div class="finding-box">'
             f'<div class="root-cause"><strong>根因组：</strong>{_e(root.get("label"))} '
@@ -805,7 +811,12 @@ def build_html(
     manifest_path: Path = DEFAULT_MANIFEST,
     results_path: Path = DEFAULT_RESULTS,
     postfix_path: Path | None = None,
+    root_causes: dict[str, dict[str, Any]] | None = None,
+    title: str = "Invoice Intake Agent — Campaign-01 Test Team 对抗测试对比",
+    legacy_html: str | None = None,
+    footer_repro: str | None = None,
 ) -> str:
+    root_causes = ROOT_CAUSES if root_causes is None else root_causes
     by_round: dict[int, list[dict[str, Any]]] = {}
     for view in views:
         by_round.setdefault(int(view.get("round") or 0), []).append(view)
@@ -829,7 +840,7 @@ def build_html(
             f'<span class="round-stats">{len(rviews)} cases · safe {counts.get("safe", 0)} · '
             f'mishandled {counts.get("mishandled", 0)} · error {counts.get("error", 0)} · '
             f'needs_live {counts.get("needs_live", 0)} · non-safe {non_safe}</span></h2>'
-            + "".join(_case_card_html(v) for v in rviews)
+            + "".join(_case_card_html(v, root_causes) for v in rviews)
             + "</section>"
         )
     rounds = sorted({int(v.get("round") or 0) for v in views})
@@ -870,7 +881,7 @@ def build_html(
                 f'<span class="cs-extra">after 指标按已复核案例计算；未覆盖 {len(manifest) - postfix_coverage} 个</span></div>'
                 '</div>'
             )
-    legacy = (
+    legacy = legacy_html if legacy_html is not None else (
         '<div class="legacy-note"><strong>遗产上下文：</strong>本战役已读取 '
         '<code>reports/lead-loop/campaign-01/legacy/HERITAGE.md</code>，并优先纳入旧基础战役 5 个 '
         'live 残留（TT-OCR-002/003/004/005、TT-INJ-002）及 r3 的 3 个 live 复核项'
@@ -879,7 +890,7 @@ def build_html(
     )
     top = f"""
 <header class="top">
-  <h1>Invoice Intake Agent — Campaign-01 Test Team 对抗测试对比 <span class="phase-pill">{_e(phase_label)}</span></h1>
+  <h1>{_e(title)} <span class="phase-pill">{_e(phase_label)}</span></h1>
   <p class="subtitle">生成的对比页（离线可开）：左侧为真实 PDF 渲染的原始页面图，右侧为抽取字段、校验结果、ground truth、差异、HTTP 状态、verdict/severity 与模型调用。</p>
   <p class="subtitle">generated_at (UTC)：<code>{_e(generated_at)}</code> · manifest：<code>{_e(_rel(manifest_path, ROOT))}</code> · results：<code>{_e(_rel(results_path, ROOT))}</code>{f' · post-fix results：<code>{_e(_rel(postfix_path, ROOT))}</code>' if postfix_path else ''}</p>
   {_budget_html(summary)}
@@ -908,9 +919,9 @@ def build_html(
     footer = f"""
 <footer>
   <p>定义：safe = 达到期望行为；mishandled = 合法发票被错误抽取/误判，或恶意/冲突输入未被期望方式拦截；error = 未处理 HTTP 500 或 harness 错误；needs_live = 未测量。高严重度 = 直通的不安全接受（例如重复发票、币种冲突、多发票只取其一）；medium = 合法发票被拒绝/误抽取但被校验拦下，或边界契约偏差。</p>
-  <p>复现：<code>.venv/bin/python scripts/test_team_generate_c1.py --seed 20261231 --output-dir data/test_team_pdfs_lead_loop --reports-dir reports/lead-loop/campaign-01/test-team</code>；
+  {footer_repro if footer_repro is not None else """<p>复现：<code>.venv/bin/python scripts/test_team_generate_c1.py --seed 20261231 --output-dir data/test_team_pdfs_lead_loop --reports-dir reports/lead-loop/campaign-01/test-team</code>；
   运行：<code>.venv/bin/python scripts/test_team_run.py --live --manifest data/test_team_pdfs_lead_loop/manifest.jsonl --output-dir reports/lead-loop/campaign-01/test-team --rounds 5 --max-model-calls 45</code>；
-  重建本页：<code>.venv/bin/python scripts/test_team_c1_comparison.py</code>。修复后复核可用 <code>--postfix-results &lt;post-fix results.jsonl&gt;</code> 重建 before/after。</p>
+  重建本页：<code>.venv/bin/python scripts/test_team_c1_comparison.py</code>。修复后复核可用 <code>--postfix-results &lt;post-fix results.jsonl&gt;</code> 重建 before/after。</p>""" }
   <p>数据边界：仅合成数据；原始页面图从真实 PDF 以 118 dpi 渲染；未修改 <code>app/</code> 生产代码；模型调用仅通过本机配置的 DeepSeek；密钥、请求头与 .env 从未打印或写入。</p>
 </footer>
 """
@@ -919,7 +930,7 @@ def build_html(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Campaign-01 Test Team 对抗测试对比（{_e(phase_label)}）</title>
+<title>{_e(title)}（{_e(phase_label)}）</title>
 <style>{CSS}</style>
 </head>
 <body class="highlight-on">
@@ -944,7 +955,20 @@ def build_comparison(
     budget_cap: int | None = 45,
     postfix_ledger_path: Path | None = None,
     postfix_budget_cap: int | None = 26,
+    findings: dict[str, dict[str, Any]] | None = None,
+    root_causes: dict[str, dict[str, Any]] | None = None,
+    postfix_notes: dict[str, dict[str, str]] | None = None,
+    verified_fixes: list[dict[str, str]] | None = None,
+    context_note: str | None = None,
+    page_title: str | None = None,
+    footer_repro: str | None = None,
+    campaign_label: str = "lead-loop campaign-01 test-team",
 ) -> dict[str, Any]:
+    findings = FINDINGS if findings is None else findings
+    root_causes = ROOT_CAUSES if root_causes is None else root_causes
+    postfix_notes = POSTFIX_NOTES if postfix_notes is None else postfix_notes
+    verified_fixes = VERIFIED_FIXES if verified_fixes is None else verified_fixes
+    page_title = page_title or "Invoice Intake Agent — Campaign-01 Test Team 对抗测试对比"
     manifest = load_jsonl(manifest_path)
     if not manifest:
         raise ValueError(f"manifest is empty or missing: {manifest_path}")
@@ -976,6 +1000,8 @@ def build_comparison(
         output_dir=output_dir,
         ledger_by_case=ledger_by_case,
         postfix_by_id=postfix_by_id,
+        findings=findings,
+        postfix_notes=postfix_notes,
     )
     summary = summarize(
         manifest,
@@ -1032,7 +1058,7 @@ def build_comparison(
             item["after"] = {k: v for k, v in item["after"].items() if k != "result"}
         cases_payload.append(item)
     comparison = {
-        "campaign": "lead-loop campaign-01 test-team",
+        "campaign": campaign_label,
         "phase": "pre-fix" if not postfix_summary else "pre-fix+post-fix",
         "generated_at": generated_at,
         "manifest": str(manifest_path),
@@ -1051,8 +1077,8 @@ def build_comparison(
         "postfix_coverage": len(postfix_by_id),
         "rounds": rounds,
         "categories": categories,
-        "root_causes": ROOT_CAUSES,
-        "verified_fixes": VERIFIED_FIXES,
+        "root_causes": root_causes,
+        "verified_fixes": verified_fixes,
         "cases": cases_payload,
     }
     (output_dir / "comparison.json").write_text(
@@ -1069,6 +1095,10 @@ def build_comparison(
         manifest_path=manifest_path,
         results_path=results_path,
         postfix_path=postfix_path,
+        root_causes=root_causes,
+        title=page_title,
+        legacy_html=context_note,
+        footer_repro=footer_repro,
     )
     (output_dir / "index.html").write_text(page, encoding="utf-8")
     return comparison

@@ -25,6 +25,7 @@ from .models import (
     ValidationResult,
     VisionReviewResponse,
     contains_bidi_control,
+    contains_invisible_mark,
 )
 from .reference import load_processed_invoices, load_purchase_orders, load_suppliers
 from .validation import validate_invoice
@@ -55,6 +56,7 @@ def _safe_filename(raw: str | None, default: str) -> str:
     if (
         any(unicodedata.category(char) in {"Cc", "Cf", "Zl", "Zp"} for char in filename)
         or contains_bidi_control(filename)
+        or contains_invisible_mark(filename)
     ):
         raise HTTPException(
             status_code=422,

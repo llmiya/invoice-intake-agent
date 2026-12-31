@@ -27,6 +27,7 @@ from .models import (
     ExtractionResponse,
     Invoice,
     contains_bidi_control,
+    contains_invisible_mark,
 )
 
 OCR_DPI = 200
@@ -442,6 +443,7 @@ def _clean_model_text(value: Any, field: str, max_length: int) -> str:
         categories & {"Cc", "Zl", "Zp"}
         or contains_bidi_control(text)
         or ("Cf" in categories and not allow_format_characters)
+        or (not allow_format_characters and contains_invisible_mark(text))
     ):
         raise ExtractionParseError(
             f"Model output field {field} contains control characters, "
@@ -525,6 +527,8 @@ _CURRENCY_DETECTION_ALIASES = {
     "STERLING": "GBP",
     "BRITISH POUND": "GBP",
     "BRITISH POUNDS": "GBP",
+    "POUND STERLING": "GBP",
+    "POUNDS STERLING": "GBP",
     "EUR": "EUR",
     "EURO": "EUR",
     "EUROS": "EUR",
@@ -557,6 +561,20 @@ _CURRENCY_DETECTION_ALIASES = {
     "MXN": "MXN",
     "TWD": "TWD",
 }
+_ISO_CURRENCY_CODES = frozenset(
+    """
+    AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB
+    BOV BRL BSD BTN BWP BYN BZD CAD CDF CHE CHF CHW CLF CLP CNY COP COU CRC CUC
+    CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF
+    GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF
+    KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU
+    MUR MVR MWK MXN MXV MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR
+    PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP
+    STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD USN UYI UYU
+    UYW UZS VED VES VND VUV WST XAF XAG XAU XBA XBB XBC XBD XCD XDR XOF XPD XPF
+    XPT XSU XTS XUA XXX YER ZAR ZMW ZWL
+    """.split()
+)
 _CURRENCY_SYMBOLS = {"£": "GBP", "€": "EUR", "$": "USD", "¥": "JPY", "₹": "INR"}
 # Longest alternatives first so US$ is not consumed as bare $ (and likewise
 # for the other prefixed dollar notations). Whitespace between the prefix and
@@ -569,7 +587,11 @@ _PREFIXED_SYMBOL_PATTERNS: tuple[tuple[str, str], ...] = (
     (r"HK\s*\$", "HKD"),
     (r"MX\s*\$", "MXN"),
     (r"NT\s*\$", "TWD"),
+    (r"RMB\s*¥", "CNY"),
     (r"CN\s*¥", "CNY"),
+    (r"SG\s*\$", "SGD"),
+    (r"JP\s*¥", "JPY"),
+    (r"UK\s*£", "GBP"),
     (r"S\s*\$", "SGD"),
     (r"C\s*\$", "CAD"),
     (r"A\s*\$", "AUD"),
@@ -580,41 +602,61 @@ _PREFIXED_SYMBOL_PATTERNS: tuple[tuple[str, str], ...] = (
     (r"¥", "JPY"),
     (r"₹", "INR"),
 )
-_PREFIXED_SYMBOL_ALT = "|".join(pattern for pattern, _ in _PREFIXED_SYMBOL_PATTERNS)
-_CURRENCY_PHRASE = (
-    r"(?:US\s+DOLLARS?|BRITISH\s+POUNDS?|SWISS\s+FRANCS?|[A-Za-z]{3,})"
+_PREFIXED_SYMBOL_ALT = "(?i:" + "|".join(
+    pattern for pattern, _ in _PREFIXED_SYMBOL_PATTERNS
+) + ")"
+
+
+def _alias_pattern(key: str) -> str:
+    return r"\s+".join(re.escape(part) for part in key.split())
+
+
+_ALIAS_WORD_KEYS = sorted(
+    (key for key in _CURRENCY_DETECTION_ALIASES if key not in _ISO_CURRENCY_CODES),
+    key=len,
+    reverse=True,
+)
+_ALIAS_ALT = "(?i:" + "|".join(_alias_pattern(key) for key in _ALIAS_WORD_KEYS) + ")"
+_CODE_ALT = "|".join(sorted(_ISO_CURRENCY_CODES, key=len, reverse=True))
+_CURRENCY_WORD_ALT = rf"(?:{_ALIAS_ALT}|{_CODE_ALT})"
+_CURRENCY_TOKEN_RE = re.compile(
+    rf"(?<![A-Za-z0-9])(?:{_PREFIXED_SYMBOL_ALT}|{_CURRENCY_WORD_ALT})"
+    rf"(?![A-Za-z0-9])"
 )
 _NUMBER_TEXT = r"\d[\d,]*(?:\.\d+)?"
 _CURRENCY_PREFIX_AMOUNT_RE = re.compile(
-    rf"(?<![A-Za-z])(?P<token>{_PREFIXED_SYMBOL_ALT}|{_CURRENCY_PHRASE})"
-    rf"\s*(?P<number>{_NUMBER_TEXT})",
-    re.IGNORECASE,
+    rf"(?<![A-Za-z])(?P<token>{_PREFIXED_SYMBOL_ALT}|{_CURRENCY_WORD_ALT})"
+    rf"(?:\s*[:]\s*|\s*)"
+    rf"(?P<symbol>[£€$¥₹])?\s*(?P<number>{_NUMBER_TEXT})"
 )
 _CURRENCY_SUFFIX_AMOUNT_RE = re.compile(
     rf"(?P<number>{_NUMBER_TEXT})\s*"
-    rf"(?P<token>{_PREFIXED_SYMBOL_ALT}|{_CURRENCY_PHRASE})(?![A-Za-z0-9])",
-    re.IGNORECASE,
+    rf"(?P<token>{_PREFIXED_SYMBOL_ALT}|{_CURRENCY_WORD_ALT})(?![A-Za-z0-9])"
 )
 _CURRENCY_PAREN_SUFFIX_RE = re.compile(
-    rf"(?P<number>{_NUMBER_TEXT})\s*[\(\[]\s*(?P<token>[A-Za-z]{{3,}})\s*[\)\]]"
+    rf"(?P<number>{_NUMBER_TEXT})\s*[\(\[]\s*(?P<token>{_CURRENCY_WORD_ALT})\s*[\)\]]"
 )
 _CURRENCY_PAREN_PREFIX_RE = re.compile(
-    rf"(?<![A-Za-z])(?P<token>[A-Za-z]{{3,}})\s*[\(\[]\s*"
+    rf"(?<![A-Za-z])(?P<token>{_CURRENCY_WORD_ALT})\s*[\(\[]\s*"
     rf"(?P<number>{_NUMBER_TEXT})\s*[\)\]]"
 )
-_KNOWN_HEADER_CODES = "|".join(
-    sorted(
-        {
-            key
-            for key in _CURRENCY_DETECTION_ALIASES
-            if len(key) == 3 and key.isalpha()
-        },
-        key=len,
-        reverse=True,
-    )
+_CURRENCY_HEADER_LINE_RE = re.compile(
+    r"\bCurrency\s*[:\-]?\s*(?P<rest>[^\n]*)", re.IGNORECASE
 )
-_CURRENCY_HEADER_RE = re.compile(
-    rf"\bCurrency\s*[:\-]?\s*(?P<code>{_KNOWN_HEADER_CODES})\b",
+_AMOUNTS_IN_CURRENCY_RE = re.compile(
+    rf"(?i:\b(?:all\s+)?(?:amounts?|payments?|charges?|sums?|invoices?)\s+"
+    rf"(?:(?:are|is)\s+)?"
+    rf"(?:(?:payable|billed|denominated|stated|due|made|expressed)\s+)?"
+    rf"(?:in\s+)?)"
+    rf"(?P<token>{_CURRENCY_WORD_ALT})\b"
+)
+_DECLARED_IN_CURRENCY_RE = re.compile(
+    rf"(?i:\b(?:payable|billed|denominated|stated|due|invoiced|charged|expressed)\s+in\s+)"
+    rf"(?P<token>{_CURRENCY_WORD_ALT})\b"
+)
+_SUMMARY_LINE_RE = re.compile(
+    r"^[\W_]*(?:GRAND\s+TOTAL|INVOICE\s+TOTAL|TOTAL|SUB[\s\-]?TOTAL|TAX|VAT|"
+    r"AMOUNT(?:\s+DUE)?|BALANCE(?:\s+DUE)?|DUE|PAYABLE|NET|GROSS)\b",
     re.IGNORECASE,
 )
 _INVOICE_ID_RE = re.compile(
@@ -624,44 +666,34 @@ _INVOICE_ID_RE = re.compile(
     re.IGNORECASE,
 )
 _INVOICE_LABEL_RE = re.compile(
-    r"\bInvoice\s*(?:(?:no\.?|num\.?)(?=[\s:#])|number(?=[\s:#])|#)\s*[:#]?\s*"
+    r"\b(?:"
+    r"Invoice(?:\s*(?:no\.?|num\.?|number|ref\.?|reference|id)(?=[\s:#]))?"
+    r"|Tax\s+Invoice(?:\s*(?:no\.?|num\.?|number|ref\.?|reference|id)(?=[\s:#]))?"
+    r"|(?:Document|Doc\.?|Bill)\s*(?:no\.?|num\.?|number|ref\.?|reference|id|#)"
+    r"(?=[\s:#])"
+    r")"
+    r"[ \t]*[:#-]?[ \t]*"
     r"(?P<id>[A-Za-z0-9]+(?:[._/#-]+[A-Za-z0-9]+)*"
     r"(?:[ \t]+[A-Za-z0-9]*\d[A-Za-z0-9]*)*)",
     re.IGNORECASE,
 )
 _REFERENCE_MENTION_RE = re.compile(
-    r"\b(?:replaces?|replacement(?:\s+for)?|references?|refer(?:ring)?\s+to|"
-    r"previous(?:ly)?|original|prior|against|paid|settled|as\s+per|"
-    r"related(?:\s+to)?|for\s+reference)\b[^\n]{0,40}$",
+    r"(?:"
+    r"replaces?\s+invoice|"
+    r"replaced\s+by(?:\s+invoice)?|"
+    r"see(?:\s+invoice)?|"
+    r"referencing\s+invoice|"
+    r"referenced\s+by(?:\s+invoice)?|"
+    r"payment\s+of\s+invoice|"
+    r"credit\s+note\s+for(?:\s+invoice)?|"
+    r"corrects\s+invoice|"
+    r"please\s+check\s+invoice|"
+    r"please\s+quote(?:\s+the)?(?:\s+invoice(?:\s+number)?)?|"
+    r"for\s+details\s+see|"
+    r"includes?\s+activity\s+from\s+invoice|"
+    r"activity\s+from\s+invoice"
+    r")\s*$",
     re.IGNORECASE,
-)
-_AMOUNT_TRAILING_CONTEXT_WORDS = frozenset(
-    {
-        "TOTAL",
-        "SUBTOTAL",
-        "TAX",
-        "VAT",
-        "AMOUNT",
-        "NET",
-        "GROSS",
-        "EACH",
-        "PER",
-        "PLUS",
-        "INCL",
-        "INCLUDING",
-        "EXCL",
-        "EXCLUDING",
-        "ONLY",
-        "AND",
-        "OR",
-        "AT",
-        "OF",
-        "TO",
-        "FOR",
-        "DUE",
-        "BALANCE",
-        "PAYABLE",
-    }
 )
 
 
@@ -673,7 +705,11 @@ _PREFIXED_SYMBOL_MAP = {
     "HK$": "HKD",
     "MX$": "MXN",
     "NT$": "TWD",
+    "RMB¥": "CNY",
     "CN¥": "CNY",
+    "SG$": "SGD",
+    "JP¥": "JPY",
+    "UK£": "GBP",
     "S$": "SGD",
     "C$": "CAD",
     "A$": "AUD",
@@ -694,53 +730,100 @@ def _map_currency_token(token: str) -> str | None:
     if compact in _PREFIXED_SYMBOL_MAP:
         return _PREFIXED_SYMBOL_MAP[compact]
     key = " ".join(token.upper().split())
-    return _CURRENCY_DETECTION_ALIASES.get(key)
+    if key in _CURRENCY_DETECTION_ALIASES:
+        return _CURRENCY_DETECTION_ALIASES[key]
+    if key in _ISO_CURRENCY_CODES:
+        return key
+    return None
 
 
-def _prefix_amount_continues_with_words(text: str, end: int) -> bool:
-    """Reject a code+number occurrence that is part of prose, not an amount.
+_CURRENCY_SYMBOL_CHARS = frozenset("£€$¥₹")
 
-    Example: "Reimbursement reference - USD 100 visa fee" mentions USD next
-    to a number inside a description, while currency columns are followed by
-    line ends, tax rates, more amounts or summary labels.
-    """
-    tail = text[end : end + 32]
-    match = re.match(r"[ \t]+([A-Za-z]+)", tail)
-    if not match:
-        return False
-    return match.group(1).upper() not in _AMOUNT_TRAILING_CONTEXT_WORDS
+
+def _currency_match_candidates(line: str) -> list[tuple[str, int, bool]]:
+    """Return (identity, start offset, has_symbol) monetary candidates on a line."""
+    candidates: list[tuple[str, int, bool]] = []
+    for regex in (
+        _CURRENCY_PREFIX_AMOUNT_RE,
+        _CURRENCY_SUFFIX_AMOUNT_RE,
+        _CURRENCY_PAREN_SUFFIX_RE,
+        _CURRENCY_PAREN_PREFIX_RE,
+    ):
+        for match in regex.finditer(line):
+            token = match.groupdict().get("token") or ""
+            mapped = _map_currency_token(token)
+            if not mapped:
+                continue
+            symbol = match.groupdict().get("symbol") or ""
+            has_symbol = bool(symbol) or any(
+                char in _CURRENCY_SYMBOL_CHARS for char in token
+            )
+            candidates.append((mapped, match.start(), has_symbol))
+    return candidates
+
+
+def _line_without_currency_amounts(line: str) -> str:
+    stripped = line
+    for regex in (
+        _CURRENCY_PREFIX_AMOUNT_RE,
+        _CURRENCY_SUFFIX_AMOUNT_RE,
+        _CURRENCY_PAREN_SUFFIX_RE,
+        _CURRENCY_PAREN_PREFIX_RE,
+    ):
+        stripped = regex.sub(" ", stripped)
+    return stripped
+
+
+def _line_is_bare_currency_amount(line: str) -> bool:
+    return not any(char.isalpha() for char in _line_without_currency_amounts(line))
 
 
 def _currency_identities_in_ocr(ocr_text: str) -> set[str]:
     text = unicodedata.normalize("NFKC", ocr_text)
     identities: set[str] = set()
 
-    for match in _CURRENCY_HEADER_RE.finditer(text):
-        mapped = _map_currency_token(match.group("code"))
-        if mapped:
-            identities.add(mapped)
-
-    for match in _CURRENCY_PREFIX_AMOUNT_RE.finditer(text):
-        if _prefix_amount_continues_with_words(text, match.end()):
+    for line in text.splitlines():
+        if not line.strip():
             continue
-        mapped = _map_currency_token(match.group("token"))
-        if mapped:
-            identities.add(mapped)
 
-    for match in _CURRENCY_SUFFIX_AMOUNT_RE.finditer(text):
-        mapped = _map_currency_token(match.group("token"))
-        if mapped:
-            identities.add(mapped)
+        for header in _CURRENCY_HEADER_LINE_RE.finditer(line):
+            for match in _CURRENCY_TOKEN_RE.finditer(header.group("rest")):
+                mapped = _map_currency_token(match.group(0))
+                if mapped:
+                    identities.add(mapped)
 
-    for match in _CURRENCY_PAREN_SUFFIX_RE.finditer(text):
-        mapped = _map_currency_token(match.group("token"))
-        if mapped:
-            identities.add(mapped)
+        for regex in (_AMOUNTS_IN_CURRENCY_RE, _DECLARED_IN_CURRENCY_RE):
+            for match in regex.finditer(line):
+                mapped = _map_currency_token(match.group("token"))
+                if mapped:
+                    identities.add(mapped)
 
-    for match in _CURRENCY_PAREN_PREFIX_RE.finditer(text):
-        mapped = _map_currency_token(match.group("token"))
-        if mapped:
-            identities.add(mapped)
+        candidates = _currency_match_candidates(line)
+        if not candidates:
+            continue
+
+        symbol_starts = [start for _mapped, start, has_symbol in candidates if has_symbol]
+        if symbol_starts:
+            # A line that already has symbol-tagged amount columns: alphabetic
+            # code mentions appearing before the first amount column are
+            # description references (e.g. "Reimbursement USD 100 only ...
+            # 2 £210.00 20% £420.00"). Code tokens after a symbol still count
+            # so genuine mixed-currency lines are not hidden.
+            first_symbol = min(symbol_starts)
+            for mapped, start, has_symbol in candidates:
+                if has_symbol or start >= first_symbol:
+                    identities.add(mapped)
+        elif (
+            _SUMMARY_LINE_RE.match(line)
+            or "%" in line
+            or _line_is_bare_currency_amount(line)
+        ):
+            # Alphabetic code/spelled currency amounts need amount-row
+            # structure. A prose sentence such as "Reimbursement reference -
+            # 100 USD visa fee" has words and no amount-row markers, so it is
+            # not treated as the invoice currency.
+            for mapped, _start, _has_symbol in candidates:
+                identities.add(mapped)
 
     return identities
 
@@ -758,21 +841,54 @@ def _currency_symbol_conflict(ocr_text: str, currency: str) -> bool:
     return bool(identities) and identities != {currency}
 
 
+def _normalize_invoice_token(token: str) -> str:
+    text = unicodedata.normalize("NFKC", token).upper()
+    normalized = re.sub(r"[^A-Z0-9]", "", text)
+    # "2026-0201" and "INV-2026-0201" are the same invoice number printed in
+    # two formats. Keep digits/letters otherwise distinct (0/O, 1/I).
+    if (
+        normalized.startswith("INV")
+        and len(normalized) > 3
+        and any(char.isdigit() for char in normalized[3:])
+    ):
+        normalized = normalized[3:]
+    return normalized
+
+
+def _is_reference_mention(text: str, start: int) -> bool:
+    prefix = text[max(0, start - 160) : start]
+    return bool(_REFERENCE_MENTION_RE.search(prefix))
+
+
 def _multiple_invoice_identifiers(ocr_text: str) -> bool:
-    """Detect more than one distinct invoice-number identifier in one upload."""
+    """Detect distinct invoice-number identifiers anchored as invoice numbers.
+
+    Prose footers such as "Please quote the invoice number with your payment"
+    or "See invoice INV-2026-0087" are references, not second invoices. Plain
+    numeric labels/titles and common labels (Invoice ref, Document No, Bill
+    No, ...) are supported, and the same number with/without the INV prefix
+    is counted once.
+    """
     text = unicodedata.normalize("NFKC", ocr_text)
     identifiers: set[str] = set()
     for regex, group in ((_INVOICE_ID_RE, 0), (_INVOICE_LABEL_RE, "id")):
         for match in regex.finditer(text):
-            line_start = text.rfind("\n", 0, match.start()) + 1
-            prefix = text[max(line_start, match.start() - 80) : match.start()]
-            if _REFERENCE_MENTION_RE.search(prefix):
-                continue
             token = match.group(group) if group else match.group(0)
-            normalized = re.sub(r"[^A-Z0-9]", "", token.upper())
+            start = match.start(group) if group else match.start()
+            if not any(char.isdigit() for char in token):
+                continue
+            if _is_reference_mention(text, start):
+                continue
+            normalized = _normalize_invoice_token(token)
             if normalized:
                 identifiers.add(normalized)
     return len(identifiers) > 1
+
+
+def _multiple_invoice_identifiers_in_texts(*texts: str) -> bool:
+    """Run multi-invoice detection across primary and contrast OCR texts."""
+    combined = "\n".join(text for text in texts if text)
+    return _multiple_invoice_identifiers(combined)
 
 
 def parse_extraction(raw: str) -> Invoice:
@@ -783,13 +899,13 @@ def parse_extraction(raw: str) -> Invoice:
         text = re.sub(r"\s*```$", "", text)
     try:
         data = json.loads(text)
-    except json.JSONDecodeError as exc:
+    except (ValueError, RecursionError, UnicodeError) as exc:
         match = re.search(r"\{.*\}", text, re.DOTALL)
         if not match:
             raise ExtractionParseError("Model output was not valid JSON.") from exc
         try:
             data = json.loads(match.group(0))
-        except json.JSONDecodeError as inner:
+        except (ValueError, RecursionError, UnicodeError) as inner:
             raise ExtractionParseError("Model output was not valid JSON.") from inner
     if isinstance(data, dict) and isinstance(data.get("invoice"), dict):
         data = data["invoice"]
@@ -815,13 +931,14 @@ def extract_invoice_with_text(
     invoice = parse_extraction(raw)
     updates: dict[str, bool] = {}
     currency_text = ocr_text
+    contrast_text = ""
     if not _currency_symbol_conflict(ocr_text, invoice.currency.value):
         contrast_text = _contrast_ocr_text(pdf_bytes)
         if contrast_text:
             currency_text = ocr_text + "\n" + contrast_text
     if _currency_symbol_conflict(currency_text, invoice.currency.value):
         updates["currency_symbol_conflict"] = True
-    if _multiple_invoice_identifiers(ocr_text):
+    if _multiple_invoice_identifiers_in_texts(ocr_text, contrast_text):
         updates["multiple_invoices_detected"] = True
     if updates:
         invoice = invoice.model_copy(update=updates)

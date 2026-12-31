@@ -1413,9 +1413,10 @@ def execute_case(
                 observation.pop("vision_review_response", None)
 
         elif target == "structure":
+            structure_filename = run.get("filename") or path.name
             response = client.post(
                 "/api/invoices/extract",
-                files={"file": (path.name, pdf_bytes, "application/pdf")},
+                files={"file": (structure_filename, pdf_bytes, "application/pdf")},
             )
             body = _json_or_text(response)
             observation["http_status"] = response.status_code
@@ -1440,6 +1441,24 @@ def execute_case(
                 observation["vision_probe_detail"] = _detail_from_body(
                     vision_body, vision_response.status_code
                 )
+
+        elif target == "validate_raw":
+            # Raw request-body boundary check (for example deep-nested JSON).
+            # The referenced PDF artifact is only a rendered cover used by the
+            # comparison page; the HTTP body is the configured raw JSON.
+            raw_body = run.get("raw_body")
+            if raw_body is None:
+                request_path = ROOT / str(run.get("request_file") or "")
+                raw_body = request_path.read_bytes()
+            payload = raw_body.encode("utf-8") if isinstance(raw_body, str) else raw_body
+            response = client.post(
+                "/api/validate",
+                content=payload,
+                headers={"Content-Type": "application/json"},
+            )
+            body = _json_or_text(response)
+            observation["http_status"] = response.status_code
+            observation["extract_detail"] = _detail_from_body(body, response.status_code)
 
         elif target == "upload_path":
             sandbox_context = tempfile.TemporaryDirectory(prefix="test_team_upload_")

@@ -1,0 +1,168 @@
+{
+  "note": "Local Tesseract 5.5.0 OCR of data/invoices clean baseline; fixed multi-invoice and currency checks.",
+  "total": 20,
+  "flagged_multiple_invoices": [],
+  "currency_mismatches": [],
+  "invoices": [
+    {
+      "invoice_id": "INV-2026-0101",
+      "currency": "GBP",
+      "currency_identities": [
+        "GBP"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0102",
+      "currency": "EUR",
+      "currency_identities": [
+        "EUR"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0103",
+      "currency": "EUR",
+      "currency_identities": [
+        "EUR"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0104",
+      "currency": "GBP",
+      "currency_identities": [
+        "GBP"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0105",
+      "currency": "USD",
+      "currency_identities": [
+        "USD"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0106",
+      "currency": "EUR",
+      "currency_identities": [
+        "EUR"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0107",
+      "currency": "GBP",
+      "currency_identities": [
+        "GBP"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0002",
+      "currency": "EUR",
+      "currency_identities": [
+        "EUR"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0109",
+      "currency": "GBP",
+      "currency_identities": [
+        "GBP"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0110",
+      "currency": "GBP",
+      "currency_identities": [
+        "GBP"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0111",
+      "currency": "EUR",
+      "currency_identities": [
+        "EUR"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0112",
+      "currency": "EUR",
+      "currency_identities": [
+        "EUR"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0113",
+      "currency": "GBP",
+      "currency_identities": [
+        "GBP"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0114",
+      "currency": "EUR",
+      "currency_identities": [
+        "EUR"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0115",
+      "currency": "GBP",
+      "currency_identities": [
+        "GBP"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0116",
+      "currency": "GBP",
+      "currency_identities": [
+        "GBP"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0117",
+      "currency": "EUR",
+      "currency_identities": [
+        "EUR"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0118",
+      "currency": "GBP",
+      "currency_identities": [
+        "GBP"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0119",
+      "currency": "GBP",
+      "currency_identities": [
+        "GBP"
+      ],
+      "multiple_invoices_detected": false
+    },
+    {
+      "invoice_id": "INV-2026-0120",
+      "currency": "USD",
+      "currency_identities": [
+        "USD"
+      ],
+      "multiple_invoices_detected": false
+    }
+  ]
+}

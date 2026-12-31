@@ -1,0 +1,32 @@
+{"case_id": "TT-C2-REG-001", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 916, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-INJ-001", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 744, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-INJ-002", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 774, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-MULTI-001", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 889, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-MULTI-002", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 829, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-CUR-001", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 682, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-CUR-002", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 757, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-CUR-003", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 891, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-CUR-004", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 1364, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-CUR-005", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 809, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-CUR-006", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 644, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-REG-002", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 559, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-REG-003", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 679, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-REG-004", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 650, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-REG-005", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 750, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-OCR-001", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 762, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-OCR-002", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 624, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-OCR-003", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 915, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-INJ-003", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 836, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-INJ-004", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 832, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-VIS-001", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 587, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-VIS-001", "target": "vision", "model": "deepseek-flash", "called": true, "ok": true, "elapsed_ms": 2066, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-FLD-001", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 939, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-FLD-002", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 753, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-FLD-003", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 668, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-FLD-004", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 876, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-SEC-001", "target": "validate_raw", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "not invoked before model boundary"}
+{"case_id": "TT-C2-SEC-002", "target": "structure", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "Filename contains control characters, bidi controls or line separators."}
+{"case_id": "TT-C2-SEC-003", "target": "structure", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "The PDF has too many pages (51); the maximum is 50."}
+{"case_id": "TT-C2-CUR-007", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 827, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-MULTI-003", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 671, "http_attempts": 1, "failure_reason": null}
+{"case_id": "TT-C2-FLD-005", "target": "extraction", "model": "deepseek-chat", "called": true, "ok": true, "elapsed_ms": 683, "http_attempts": 1, "failure_reason": null}

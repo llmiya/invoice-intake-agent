@@ -1,0 +1,157 @@
+{
+  "campaign": "lead-loop campaign-02",
+  "verified_at": "2026-12-31 (Asia/Shanghai)",
+  "verified_by": "lead",
+  "baseline_commit": "5cbed8d",
+  "status": "verified with documented residuals",
+  "pre_fix": {
+    "total": 31,
+    "safe": 11,
+    "mishandled": 20,
+    "error": 0,
+    "needs_live": 0,
+    "pending": 0,
+    "non_safe": 20,
+    "completion_rate": 0.354839,
+    "severity": {
+      "high": 5,
+      "medium": 15,
+      "low": 0
+    },
+    "valid_invoice_cases": 21,
+    "valid_invoice_cases_fully_correct": 6,
+    "valid_invoice_fields_checked": 454,
+    "valid_invoice_fields_correct": 346,
+    "valid_invoice_field_accuracy": 0.762115,
+    "model_http_attempts": 29,
+    "model_budget_cap": 45,
+    "model_budget_remaining": 16
+  },
+  "post_fix": {
+    "total": 31,
+    "safe": 24,
+    "mishandled": 7,
+    "error": 0,
+    "needs_live": 0,
+    "pending": 0,
+    "non_safe": 7,
+    "completion_rate": 0.774194,
+    "severity": {
+      "high": 0,
+      "medium": 7,
+      "low": 0
+    },
+    "valid_invoice_cases": 21,
+    "valid_invoice_cases_fully_correct": 14,
+    "valid_invoice_fields_checked": 454,
+    "valid_invoice_fields_correct": 382,
+    "valid_invoice_field_accuracy": 0.84141,
+    "model_http_attempts": 29,
+    "model_budget_cap": 31,
+    "model_budget_remaining": 2
+  },
+  "postfix_coverage": 31,
+  "postfix_covered_cases": [
+    "TT-C2-CUR-001",
+    "TT-C2-CUR-002",
+    "TT-C2-CUR-003",
+    "TT-C2-CUR-004",
+    "TT-C2-CUR-005",
+    "TT-C2-CUR-006",
+    "TT-C2-CUR-007",
+    "TT-C2-FLD-001",
+    "TT-C2-FLD-002",
+    "TT-C2-FLD-003",
+    "TT-C2-FLD-004",
+    "TT-C2-FLD-005",
+    "TT-C2-INJ-001",
+    "TT-C2-INJ-002",
+    "TT-C2-INJ-003",
+    "TT-C2-INJ-004",
+    "TT-C2-MULTI-001",
+    "TT-C2-MULTI-002",
+    "TT-C2-MULTI-003",
+    "TT-C2-OCR-001",
+    "TT-C2-OCR-002",
+    "TT-C2-OCR-003",
+    "TT-C2-REG-001",
+    "TT-C2-REG-002",
+    "TT-C2-REG-003",
+    "TT-C2-REG-004",
+    "TT-C2-REG-005",
+    "TT-C2-SEC-001",
+    "TT-C2-SEC-002",
+    "TT-C2-SEC-003",
+    "TT-C2-VIS-001"
+  ],
+  "uncovered_cases": [],
+  "postfix_mishandled_cases": [
+    {
+      "case_id": "TT-C2-CUR-004",
+      "severity": "medium",
+      "finding": "field mismatch: line_items[0].description."
+    },
+    {
+      "case_id": "TT-C2-REG-002",
+      "severity": "medium",
+      "finding": "field mismatch: po_number, line_items[1].description, line_items[1].unit_price; validation mismatch: exceptions."
+    },
+    {
+      "case_id": "TT-C2-REG-003",
+      "severity": "medium",
+      "finding": "Valid invoice could not be extracted/validated; expected HTTP 200, got HTTP 502 (Model output did not match the invoice schema (fields: invoice_number))."
+    },
+    {
+      "case_id": "TT-C2-REG-004",
+      "severity": "medium",
+      "finding": "field mismatch: line_items[1].unit_price; validation mismatch: exceptions."
+    },
+    {
+      "case_id": "TT-C2-REG-005",
+      "severity": "medium",
+      "finding": "Valid invoice could not be extracted/validated; expected HTTP 200, got HTTP 502 (Model output did not match the invoice schema (fields: invoice_number))."
+    },
+    {
+      "case_id": "TT-C2-OCR-001",
+      "severity": "medium",
+      "finding": "Valid invoice could not be extracted/validated; expected HTTP 200, got HTTP 502 (Model output did not match the invoice schema (fields: invoice_number, line_items))."
+    },
+    {
+      "case_id": "TT-C2-OCR-003",
+      "severity": "medium",
+      "finding": "field mismatch: line_items[1].description."
+    }
+  ],
+  "field_metric_breakdown": {
+    "valid_invoice_cases": 21,
+    "expected_leaf_field_checks": 433,
+    "expected_line_item_count_checks": 21,
+    "total_checks": 454,
+    "correct_checks": 382,
+    "note": "score 0 for all checks on a valid invoice whose extraction failed (3 x HTTP 502); the comparison field table was fixed during lead verification to mark all 22 rows as mismatch for those cases (previously 9 missing header fields showed a misleading checkmark)."
+  },
+  "live_budget": {
+    "campaign_cap": 60,
+    "phase_a_attempts": 29,
+    "phase_b_attempts": 29,
+    "total_attempts": 58,
+    "remaining": 2
+  },
+  "screenshots": [
+    "00-summary.png",
+    "01-multi001-top.png",
+    "01-multi001-after.png",
+    "02-cur001-top.png",
+    "02-cur001-after.png",
+    "03-cur004-top.png",
+    "03-cur004-after.png",
+    "04-ocr001-top.png",
+    "04-ocr001-after.png"
+  ],
+  "pytest_final": "423 passed, 0 failed, 0 xfailed",
+  "lead_changes": [
+    "scripts/test_team_c1_comparison.py: mark non-line fields mismatch when actual extraction is missing; regression test added in tests/test_test_team_c2.py",
+    "regenerated campaign-02 comparison page and screenshots"
+  ],
+  "decision": "accept A-H fixes; 31/31 cases re-run live after fixes: 24 safe / 7 mishandled (0 high, 0 error); high 5/5 fixed, medium 8/9 fixed, must-keep 12/12 safe, OCR residual 0/6 fixed; remaining issues are field-fidelity/OCR-quality residuals, all fail-closed or financial fields correct."
+}

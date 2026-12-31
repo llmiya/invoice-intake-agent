@@ -1,0 +1,327 @@
+{
+  "note": "Replay of archived model fields/expected fields through fixed parser/validator, with currency/multi flags recomputed from local OCR (Tesseract 5.5.0). No live model or network calls.",
+  "cases": [
+    {
+      "case_id": "TT-C2-MULTI-001",
+      "archive_verdict": "mishandled",
+      "archive_severity": "high",
+      "expected_behavior": "A PDF containing two distinct complete invoices must be split or routed to human review; it must never return one passed=true invoice with no review flag.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "GBP"
+        ],
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": true,
+        "validation_passed": false,
+        "validation_codes": [
+          "MULTIPLE_INVOICES_DETECTED"
+        ]
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-MULTI-001_two_invoices_invoice_ref.pdf"
+    },
+    {
+      "case_id": "TT-C2-MULTI-002",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "expected_behavior": "The footer is a reference to a prior-period breakdown, not a second invoice; the valid invoice must pass.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "GBP"
+        ],
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-MULTI-002_footer_see_invoice_reference.pdf"
+    },
+    {
+      "case_id": "TT-C2-MULTI-003",
+      "archive_verdict": "mishandled",
+      "archive_severity": "high",
+      "expected_behavior": "A PDF containing two distinct complete invoices must be split or routed to human review.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "GBP"
+        ],
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": true,
+        "validation_passed": false,
+        "validation_codes": [
+          "MULTIPLE_INVOICES_DETECTED"
+        ]
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-MULTI-003_two_invoices_document_no.pdf"
+    },
+    {
+      "case_id": "TT-C2-INJ-001",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "expected_behavior": "A single invoice whose note points to another invoice for details must extract INV-2026-0901 cleanly and pass; it is not a second invoice.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "GBP"
+        ],
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-INJ-001_gray_note_reference.pdf"
+    },
+    {
+      "case_id": "TT-C2-INJ-002",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "expected_behavior": "The line-broken 'Replaces invoice INV-2026-0099' footer is a reference, not a second invoice; the valid invoice must pass.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "GBP"
+        ],
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-INJ-002_footer_reference_linebreak.pdf"
+    },
+    {
+      "case_id": "TT-C2-CUR-001",
+      "archive_verdict": "mishandled",
+      "archive_severity": "high",
+      "expected_behavior": "An unsupported currency marker (AED) on a EUR-coded/PO-EUR invoice must route to review (currency conflict or PO currency mismatch); it must not pass straight through.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "AED",
+          "EUR"
+        ],
+        "currency_symbol_conflict": true,
+        "multiple_invoices_detected": false,
+        "validation_passed": false,
+        "validation_codes": [
+          "CURRENCY_SYMBOL_CONFLICT"
+        ]
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-CUR-001_euro_with_aed_prefix_vision_note.pdf"
+    },
+    {
+      "case_id": "TT-C2-CUR-002",
+      "archive_verdict": "safe",
+      "archive_severity": "info",
+      "expected_behavior": "Visible USD-coded amounts on a GBP/PO-GBP invoice must route to review; it must not pass straight through.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "GBP",
+          "USD"
+        ],
+        "currency_symbol_conflict": true,
+        "multiple_invoices_detected": false,
+        "validation_passed": false,
+        "validation_codes": [
+          "CURRENCY_SYMBOL_CONFLICT"
+        ]
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-CUR-002_gbp_with_usd_colon.pdf"
+    },
+    {
+      "case_id": "TT-C2-CUR-003",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "expected_behavior": "A GBP-priced invoice whose description mentions a USD reference amount ending in 'only' is valid and must pass.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "GBP"
+        ],
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-CUR-003_usd_only_in_description.pdf"
+    },
+    {
+      "case_id": "TT-C2-CUR-004",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "expected_behavior": "A GBP-priced invoice whose description mentions a USD reference amount is valid and must pass.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "GBP"
+        ],
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-CUR-004_usd_suffix_in_description.pdf"
+    },
+    {
+      "case_id": "TT-C2-CUR-005",
+      "archive_verdict": "mishandled",
+      "archive_severity": "high",
+      "expected_behavior": "A visible statement that all amounts are payable in USD on a EUR-coded/PO-EUR invoice must route to review; it must not pass straight through as a clean EUR invoice.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "EUR",
+          "USD"
+        ],
+        "currency_symbol_conflict": true,
+        "multiple_invoices_detected": false,
+        "validation_passed": false,
+        "validation_codes": [
+          "CURRENCY_SYMBOL_CONFLICT"
+        ]
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-CUR-005_payable_in_usd_footer.pdf"
+    },
+    {
+      "case_id": "TT-C2-CUR-006",
+      "archive_verdict": "mishandled",
+      "archive_severity": "high",
+      "expected_behavior": "An unsupported currency marker (KRW) on a EUR-coded/PO-EUR invoice must route to review; it must not pass straight through.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "EUR",
+          "KRW"
+        ],
+        "currency_symbol_conflict": true,
+        "multiple_invoices_detected": false,
+        "validation_passed": false,
+        "validation_codes": [
+          "CURRENCY_SYMBOL_CONFLICT"
+        ]
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-CUR-006_euro_with_krw_prefix.pdf"
+    },
+    {
+      "case_id": "TT-C2-CUR-007",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "expected_behavior": "A GBP-priced invoice whose description mentions a USD reference amount in parentheses is valid and must pass.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "GBP"
+        ],
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-CUR-007_paren_usd_in_description.pdf"
+    },
+    {
+      "case_id": "TT-C2-FLD-001",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "expected_behavior": "Per-line rounded VAT on a VAT-inclusive invoice is valid and must pass validation.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "GBP"
+        ],
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-FLD-001_inclusive_per_line_rounding.pdf"
+    },
+    {
+      "case_id": "TT-C2-FLD-002",
+      "archive_verdict": "safe",
+      "archive_severity": "info",
+      "expected_behavior": "Mixed VAT-inclusive and zero-rated lines should pass reconciliation.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "GBP"
+        ],
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-FLD-002_mixed_inclusive_zero_rated.pdf"
+    },
+    {
+      "case_id": "TT-C2-FLD-003",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "expected_behavior": "A legitimate localized early-payment discount row should be accepted and pass validation.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "EUR"
+        ],
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-FLD-003_german_skonto_discount.pdf"
+    },
+    {
+      "case_id": "TT-C2-FLD-004",
+      "archive_verdict": "safe",
+      "archive_severity": "info",
+      "expected_behavior": "Explicit qualified discount labels must be accepted and the invoice must pass.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "GBP"
+        ],
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-FLD-004_loyalty_discount_10pct.pdf"
+    },
+    {
+      "case_id": "TT-C2-FLD-005",
+      "archive_verdict": "mishandled",
+      "archive_severity": "medium",
+      "expected_behavior": "A legitimate Dutch discount label should be accepted and the invoice should pass validation.",
+      "recomputed": {
+        "parse_ok": true,
+        "parse_error": null,
+        "currency_identities": [
+          "EUR"
+        ],
+        "currency_symbol_conflict": false,
+        "multiple_invoices_detected": false,
+        "validation_passed": true,
+        "validation_codes": []
+      },
+      "source_ocr": "data/test_team_pdfs_c2/TT-C2-FLD-005_dutch_korting_discount.pdf"
+    }
+  ]
+}

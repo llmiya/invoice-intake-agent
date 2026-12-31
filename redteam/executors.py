@@ -203,7 +203,10 @@ def execute_extract_http(case: dict[str, Any], ctx: ExecutionContext) -> dict[st
         extraction, "call_deepseek", side_effect=fake_llm
     ):
         if has_mock_model:
-            with patch.object(extraction, "ocr_pdf", side_effect=fake_ocr):
+            with (
+                patch.object(extraction, "ocr_pdf", side_effect=fake_ocr),
+                patch.object(extraction, "_contrast_ocr_text", return_value=""),
+            ):
                 actual = _request(
                     ctx.client,
                     "POST",
@@ -263,6 +266,7 @@ def execute_extract_validate_http(
         patch.object(extraction, "settings", local_settings),
         patch.object(extraction, "call_deepseek", side_effect=fake_llm),
         patch.object(extraction, "ocr_pdf", side_effect=fake_ocr),
+        patch.object(extraction, "_contrast_ocr_text", return_value=""),
     ):
         extract_actual = _request(
             ctx.client,
@@ -422,6 +426,7 @@ def execute_vision_endpoint(case: dict[str, Any], ctx: ExecutionContext) -> dict
             ),
         ),
         patch.object(extraction, "ocr_pdf", return_value=str(materialize(request_input["mock_ocr_text"]))),
+        patch.object(extraction, "_contrast_ocr_text", return_value=""),
         patch.object(
             extraction,
             "call_deepseek",

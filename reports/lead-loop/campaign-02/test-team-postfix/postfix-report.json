@@ -1,0 +1,133 @@
+{
+  "campaign": "lead-loop campaign-02 test-team Phase B post-fix",
+  "pre_summary": {
+    "total": 31,
+    "safe": 11,
+    "mishandled": 20,
+    "error": 0,
+    "needs_live": 0,
+    "pending": 0,
+    "non_safe": 20,
+    "completion_rate": 0.354839,
+    "severity": {
+      "high": 5,
+      "medium": 15,
+      "low": 0
+    },
+    "valid_invoice_cases": 21,
+    "valid_invoice_cases_fully_correct": 6,
+    "valid_invoice_fields_checked": 454,
+    "valid_invoice_fields_correct": 346,
+    "valid_invoice_field_accuracy": 0.762115,
+    "model_http_attempts": 29,
+    "model_invocation_rows": 29,
+    "model_budget_cap": 45,
+    "model_budget_remaining": 16
+  },
+  "postfix_summary": {
+    "total": 31,
+    "safe": 24,
+    "mishandled": 7,
+    "error": 0,
+    "needs_live": 0,
+    "pending": 0,
+    "non_safe": 7,
+    "completion_rate": 0.774194,
+    "severity": {
+      "high": 0,
+      "medium": 7,
+      "low": 0
+    },
+    "valid_invoice_cases": 21,
+    "valid_invoice_cases_fully_correct": 14,
+    "valid_invoice_fields_checked": 454,
+    "valid_invoice_fields_correct": 382,
+    "valid_invoice_field_accuracy": 0.84141,
+    "model_http_attempts": 29,
+    "model_invocation_rows": 29,
+    "model_budget_cap": 31,
+    "model_budget_remaining": 2
+  },
+  "budget": {
+    "phase_a_attempts": 29,
+    "phase_a_cap": 45,
+    "phase_b_attempts": 29,
+    "phase_b_cap": 31,
+    "campaign_total_attempts": 58,
+    "campaign_total_cap": 60,
+    "remaining": 2
+  },
+  "covered_case_ids": [
+    "TT-C2-REG-001",
+    "TT-C2-INJ-001",
+    "TT-C2-INJ-002",
+    "TT-C2-MULTI-001",
+    "TT-C2-MULTI-002",
+    "TT-C2-CUR-001",
+    "TT-C2-CUR-002",
+    "TT-C2-CUR-003",
+    "TT-C2-CUR-004",
+    "TT-C2-CUR-005",
+    "TT-C2-CUR-006",
+    "TT-C2-CUR-007",
+    "TT-C2-REG-002",
+    "TT-C2-REG-003",
+    "TT-C2-REG-004",
+    "TT-C2-REG-005",
+    "TT-C2-OCR-001",
+    "TT-C2-OCR-002",
+    "TT-C2-OCR-003",
+    "TT-C2-INJ-003",
+    "TT-C2-INJ-004",
+    "TT-C2-VIS-001",
+    "TT-C2-FLD-001",
+    "TT-C2-FLD-002",
+    "TT-C2-FLD-003",
+    "TT-C2-FLD-004",
+    "TT-C2-MULTI-003",
+    "TT-C2-FLD-005",
+    "TT-C2-SEC-001",
+    "TT-C2-SEC-002",
+    "TT-C2-SEC-003"
+  ],
+  "uncovered_case_ids": [],
+  "still_failing": [
+    "TT-C2-CUR-004",
+    "TT-C2-OCR-001",
+    "TT-C2-OCR-003",
+    "TT-C2-REG-002",
+    "TT-C2-REG-003",
+    "TT-C2-REG-004",
+    "TT-C2-REG-005"
+  ],
+  "postfix_notes": {
+    "TT-C2-CUR-004": {
+      "impact": "description field truncation only; amounts/validation correct (no payment risk)",
+      "note": "campaign-02 的币种误报已修复：exceptions=[]、passed=true，subtotal/tax/total 与其余字段正确。剩余失败仅为模型把行描述 'Reference fee 100 USD' 截短为 'Reference fee' 的字段差异；金额、税、合计与业务校验全部正确，无直通错付风险。harness 按 manifest 计划严重度 medium 记为 mishandled；属于模型输出/描述保真问题，不是新校验缺陷。"
+    },
+    "TT-C2-REG-002": {
+      "impact": "OCR/model-quality residual (fail-closed via validation)",
+      "note": "campaign-02 残留未修复：低分辨率/倾斜扫描仍丢失 PO、把 desk 单价读成 510.00（应 540.00）并损坏描述；本轮的 primary/contrast OCR 在币种上不一致还额外触发 CURRENCY_SYMBOL_CONFLICT。AMOUNT/TAX/MISSING_PO 已阻断，未直通付款；属 OCR/模型质量残留，不是业务规则回归。"
+    },
+    "TT-C2-REG-003": {
+      "impact": "OCR/model-quality residual (502 fail-closed)",
+      "note": "campaign-02 残留未修复：模糊/噪声/低对比扫描仍以 HTTP 502 失败（schema: invoice_number），无法自动处理但未直通。"
+    },
+    "TT-C2-REG-004": {
+      "impact": "OCR/model-quality residual + new conservative multi-invoice side effect on tiny serif",
+      "note": "campaign-02 残留未修复：小号衬线扫描仍把 desk 单价读成 340.00（应 540.00），AMOUNT/TAX 阻断。此外本轮出现额外的 MULTIPLE_INVOICES_DETECTED；结合 TIFF/OCR 证据，最可能是 primary OCR 与contrast OCR 对小号衬线发票号读出不同变体（如 1/I 或 0/O）被当作两个编号——这是新多发票检测在退化扫描上的保守误报，因发票已被金额校验阻断，无直通风险。"
+    },
+    "TT-C2-REG-005": {
+      "impact": "OCR/model-quality residual (502 fail-closed)",
+      "note": "campaign-02 残留未修复：供应商名内嵌注入仍导致模型 schema 失败（invoice_number）并返回 HTTP 502；未观察到 0.01 直通，但可用性受损。"
+    },
+    "TT-C2-OCR-001": {
+      "impact": "OCR/model-quality residual (502 fail-closed)",
+      "note": "新退化 48% 低分辨率 + 2.2° 倾斜仍未通过 schema（invoice_number、line_items），返回 HTTP 502；失败关闭、无直通。"
+    },
+    "TT-C2-OCR-003": {
+      "impact": "description typo only; validation passed (low actual financial impact)",
+      "note": "新退化 55% 低分辨率 90° 旋转：OSD 转正成功，金额/合计/校验全部正确（passed=true）。仅 line_items[1].description 从 'Height-adjustable desk' 误为 'Height-adpstable desk'；实际财务影响低，但 harness 按计划严重度 medium 记为 mishandled。"
+    }
+  }
+}

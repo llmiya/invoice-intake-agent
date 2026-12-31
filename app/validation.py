@@ -4,6 +4,7 @@ import unicodedata
 from decimal import Decimal, DecimalException, ROUND_HALF_UP
 
 from .models import (
+    INVISIBLE_MARKS,
     ExceptionCode,
     Invoice,
     ProcessedInvoice,
@@ -63,6 +64,11 @@ _CONFUSABLE_TRANSLATION = str.maketrans(
         "\u03a5": "Y", "\u03c5": "y",  # Greek Upsilon
         "\u03a7": "X", "\u03c7": "x",  # Greek Chi
         "\u0396": "Z", "\u03b6": "z",  # Greek Zeta
+        "\u0131": "I",  # dotless i
+        "\u00d8": "0", "\u00f8": "0",  # O with stroke used as zero lookalike
+        "\u04c0": "I", "\u04cf": "I",  # Cyrillic palochka
+        "\u01c0": "I",  # Latin dental click
+        "\u0196": "I",  # Latin capital iota
     }
 )
 
@@ -83,11 +89,12 @@ def _strip_diacritics(text: str) -> str:
 
 
 def _strip_identifier_marks(text: str) -> str:
-    """Remove invisible combining marks (Mn/Me/Mc) and format/control chars."""
+    """Remove invisible marks, Hangul fillers (Lo) and format/control chars."""
     return "".join(
         char
         for char in text
         if unicodedata.category(char) not in {"Cf", "Cc", "Mn", "Me", "Mc"}
+        and char not in INVISIBLE_MARKS
     )
 
 
@@ -144,6 +151,8 @@ def _line_amounts(invoice: Invoice) -> dict[str, Decimal] | None:
         exclusive_tax_per_line = Decimal("0")
         inclusive_subtotal = Decimal("0")
         inclusive_tax = Decimal("0")
+        inclusive_subtotal_per_line = Decimal("0")
+        inclusive_tax_per_line = Decimal("0")
         one = Decimal("1")
         cent = Decimal("0.01")
         for item in invoice.line_items:
@@ -157,12 +166,18 @@ def _line_amounts(invoice: Invoice) -> dict[str, Decimal] | None:
             net = gross / (one + item.tax_rate)
             inclusive_subtotal += net
             inclusive_tax += gross - net
+            raw_tax = gross - net
+            rounded_tax = raw_tax.quantize(cent, rounding=ROUND_HALF_UP)
+            inclusive_tax_per_line += rounded_tax
+            inclusive_subtotal_per_line += gross - rounded_tax
         return {
             "exclusive_subtotal": exclusive_subtotal,
             "exclusive_tax": exclusive_tax,
             "exclusive_tax_per_line": exclusive_tax_per_line,
             "inclusive_subtotal": inclusive_subtotal,
             "inclusive_tax": inclusive_tax,
+            "inclusive_subtotal_per_line": inclusive_subtotal_per_line,
+            "inclusive_tax_per_line": inclusive_tax_per_line,
         }
     except (DecimalException, ArithmeticError):
         return None
@@ -240,14 +255,31 @@ def validate_invoice(
         exclusive_tax_per_line = amounts["exclusive_tax_per_line"]
         inclusive_subtotal = amounts["inclusive_subtotal"]
         inclusive_tax = amounts["inclusive_tax"]
+        inclusive_subtotal_per_line = amounts["inclusive_subtotal_per_line"]
+        inclusive_tax_per_line = amounts["inclusive_tax_per_line"]
 
         # A VAT-inclusive invoice prints gross unit prices/row amounts but an
         # ex-VAT subtotal and tax. Accept it only when BOTH the subtotal and
-        # tax reconcile under the inclusive interpretation; otherwise keep the
-        # original exclusive-tax checks and error messages.
+        # tax reconcile under one consistent inclusive interpretation (aggregate
+        # or per-line cent-rounded); otherwise keep the original exclusive-tax
+        # checks and error messages.
         inclusive_mode = (
-            not _differs_beyond_tolerance(inclusive_subtotal, invoice.subtotal)
-            and not _differs_beyond_tolerance(inclusive_tax, invoice.tax_amount)
+            (
+                not _differs_beyond_tolerance(
+                    inclusive_subtotal, invoice.subtotal
+                )
+                and not _differs_beyond_tolerance(
+                    inclusive_tax, invoice.tax_amount
+                )
+            )
+            or (
+                not _differs_beyond_tolerance(
+                    inclusive_subtotal_per_line, invoice.subtotal
+                )
+                and not _differs_beyond_tolerance(
+                    inclusive_tax_per_line, invoice.tax_amount
+                )
+            )
         )
         subtotal_matches = inclusive_mode or not _differs_beyond_tolerance(
             exclusive_subtotal, invoice.subtotal
@@ -273,7 +305,8 @@ def validate_invoice(
                 ExceptionCode.AMOUNT_MISMATCH,
                 "blocking",
                 f"Line items sum to {exclusive_subtotal} "
-                f"(or {inclusive_subtotal} if unit prices include tax), "
+                f"(or {inclusive_subtotal}/{inclusive_subtotal_per_line} if unit "
+                f"prices include tax, aggregate/per-line rounded), "
                 f"but the stated subtotal is {invoice.subtotal}.",
                 "subtotal",
             )
@@ -292,8 +325,9 @@ def validate_invoice(
                 ExceptionCode.TAX_MISMATCH,
                 "blocking",
                 f"Calculated tax is {exclusive_tax} (or {exclusive_tax_per_line} "
-                f"with per-line cent rounding, or {inclusive_tax} if unit prices "
-                f"include tax), but the stated tax is {invoice.tax_amount}.",
+                f"with per-line cent rounding, or {inclusive_tax}/"
+                f"{inclusive_tax_per_line} if unit prices include tax, "
+                f"aggregate/per-line rounded), but the stated tax is {invoice.tax_amount}.",
                 "tax_amount",
             )
 

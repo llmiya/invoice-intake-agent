@@ -25,6 +25,7 @@ from .models import (
     VisionReviewMismatch,
     VisionReviewResult,
     contains_bidi_control,
+    contains_invisible_mark,
 )
 
 
@@ -52,6 +53,8 @@ _VISION_TEXT_LIMITS = {
     "currency": 16,
 }
 _VISION_TEXT_FIELDS = tuple(_VISION_TEXT_LIMITS)
+_VISION_NUMERIC_LIMITS = {"subtotal": 64, "tax_amount": 64, "total": 64}
+_VISION_NUMERIC_FIELDS = tuple(_VISION_NUMERIC_LIMITS)
 
 
 class VisionReviewError(ExtractionError):
@@ -144,7 +147,7 @@ def _clean_vision_text(value: Any, field: str) -> str | None:
     if any(
         unicodedata.category(char) in {"Cc", "Cf", "Zl", "Zp"}
         for char in value
-    ) or contains_bidi_control(value):
+    ) or contains_bidi_control(value) or contains_invisible_mark(value):
         raise VisionReviewError(
             f"Vision model field {field} contains control or invisible characters."
         )
@@ -169,6 +172,8 @@ def _clean_decimal(value: Any) -> Decimal | None:
         except InvalidOperation:
             return None
     text = str(value).strip().replace(",", "")
+    if len(text) > 64:
+        return None
     text = re.sub(r"^[£€$]\s*", "", text)
     try:
         return finite(Decimal(text))
@@ -205,13 +210,13 @@ def _parse_vision_json(raw: str) -> dict[str, Any]:
         text = re.sub(r"\s*```$", "", text)
     try:
         data = json.loads(text)
-    except json.JSONDecodeError as exc:
+    except (ValueError, RecursionError, UnicodeError) as exc:
         match = re.search(r"\{.*\}", text, re.DOTALL)
         if not match:
             raise VisionReviewError("Vision model output was not valid JSON.") from exc
         try:
             data = json.loads(match.group(0))
-        except json.JSONDecodeError as inner:
+        except (ValueError, RecursionError, UnicodeError) as inner:
             raise VisionReviewError("Vision model output was not valid JSON.") from inner
     if isinstance(data, dict) and isinstance(data.get("invoice"), dict):
         data = data["invoice"]
@@ -231,6 +236,19 @@ def _parse_vision_json(raw: str) -> dict[str, Any]:
         )
     for field in _VISION_TEXT_FIELDS:
         data[field] = _clean_vision_text(data.get(field), field)
+    for field in _VISION_NUMERIC_FIELDS:
+        value = data.get(field)
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+            raise VisionReviewError(
+                f"Vision model field {field} must be a number or string or null."
+            )
+        if isinstance(value, str) and len(value) > _VISION_NUMERIC_LIMITS[field]:
+            raise VisionReviewError(
+                f"Vision model field {field} exceeds the maximum length of "
+                f"{_VISION_NUMERIC_LIMITS[field]} characters."
+            )
     return data
 
 

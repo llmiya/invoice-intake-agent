@@ -1,0 +1,125 @@
+{
+  "note": "Local Tesseract 5.5.0 OCR of the 20 synthetic clean baseline invoices; used to regression-test multi-invoice/currency false positives without requiring Tesseract in CI.",
+  "invoices": [
+    {
+      "invoice_id": "INV-2026-0101",
+      "file": "invoices/INV-2026-0101.pdf",
+      "currency": "GBP",
+      "ocr_text": "Northbridge Office Supplies Ltd INVOICE\nNO | 18 Copper Street, Manchester M1 2AB, United Kingdom\nVAT: GB123456789 - GB Invoice no. INV-2026-0101\nIssued 18 November 2026\nBILL TO PAYMENT DETAILS\nMeridian Retail Ltd Due date: 18 December 2026\nCustomer address on file PO number: PO-2026-001\nCurrency: GBP\nErgonomic office chair 2 £210.00 20% £420.00\nHeight-adjustable desk 1 £540.00 20% £540.00\nMonitor arm 2 £45.00 20% £90.00\nSubtotal £1,050.00\nTax £210.00\nTOTAL £1,260.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@northbridgeofficesupplie.example"
+    },
+    {
+      "invoice_id": "INV-2026-0102",
+      "file": "invoices/INV-2026-0102.pdf",
+      "currency": "EUR",
+      "ocr_text": "Brightwell Consulting GmbH INVOICE\nBC\nFriedrichstrasse 88, 10117 Berlin, Germany\nVAT: DE987654321 - DE Invoice no. INV-2026-0102\nIssued 20 November 2026\nBILL TO PAYMENT DETAILS\nHarbour & Finch Ltd Due date: 20 December 2026\nCustomer address on file PO number: PO-2026-002\nCurrency: EUR\nAl workflow discovery workshop 2 €1,800.00 19% €3,600.00\nImplementation support 4 €650.00 19% €2,600.00\nSubtotal €6,200.00\nTax €1,178.00\nTOTAL €7,378.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@brightwellconsultinggmbh.example\nSynthetic invoice generated for the Invoice Intake Agent portfolio"
+    },
+    {
+      "invoice_id": "INV-2026-0103",
+      "file": "invoices/INV-2026-0103.pdf",
+      "currency": "EUR",
+      "ocr_text": "a\nMaison Lumiere SAS\nML INVOICE\n24 Rue de Rivoli, 75004 Paris, France\nVAT: FR12345678901 - FR Invoice no. INV-2026-0103\nIssued 24 November 2026\nBILL TO PAYMENT DETAILS\nPinecrest Analytics Ltd Due date: 24 December 2026\nCustomer address on file PO number: PO-2026-003\nCurrency: EUR\nBrand strategy workshop 1 €1,200.00 20% €1,200.00\nCampaign copywriting 2 €450.00 20% €900.00\nSubtotal €2,100.00\nTax €420.00\nTOTAL €2,520.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@maisonlumieresas.example"
+    },
+    {
+      "invoice_id": "INV-2026-0104",
+      "file": "invoices/INV-2026-0104.pdf",
+      "currency": "GBP",
+      "ocr_text": "Castlegate IT Services Ltd\nCl g INVOICE\n7 Queen Street, Edinburgh EH2 1JE, United Kingdom\nVAT: GB555444333 - GB Invoice no. INV-2026-0104\nIssued 26 November 2026\nBILL TO PAYMENT DETAILS\nBlue Oak Foods Ltd Due date: 26 December 2026\nCustomer address on file PO number: PO-2026-004\nCurrency: GBP\nManaged IT support - November 1 £2,400.00 20% £2,400.00\nCloud backup 1 £300.00 20% £300.00\nSubtotal £2,700.00\nTax £540.00\nTOTAL £3,240.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@castlegateitservicesltd.example"
+    },
+    {
+      "invoice_id": "INV-2026-0105",
+      "file": "invoices/INV-2026-0105.pdf",
+      "currency": "USD",
+      "ocr_text": "Horizon Cloud Services Inc INVOICE\nHC\n500 Market Street, San Francisco, CA 94105, USA\nVAT: US-EIN-12-3456789 - US Invoice no. INV-2026-0105\nIssued 28 November 2026\nBILL TO PAYMENT DETAILS\nNorthline Logistics Ltd Due date: 28 December 2026\nCustomer address on file PO number: PO-2026-005\nCurrency: USD\nCloud platform credits - November ‘| $2,200.00 0% $2,200.00\nPremium support 1 $500.00 0% $500.00\nSubtotal $2,700.00\nTax $0.00\nTOTAL $2,700.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@horizoncloudservicesinc.example\nSynthetic invoice generated for the Invoice Intake Agent portfolio"
+    },
+    {
+      "invoice_id": "INV-2026-0106",
+      "file": "invoices/INV-2026-0106.pdf",
+      "currency": "EUR",
+      "ocr_text": "Greenline Packaging BV INVOICE\nGP | Havenstraat 12, 3011 Rotterdam, Netherlands\nVAT: NL123456789B01 - NL Invoice no. INV-2026-0106\nIssued 30 November 2026\nBILL TO PAYMENT DETAILS\nFulton & Reed Ltd Due date: 30 December 2026\nCustomer address on file PO number: PO-2026-006\nCurrency: EUR\nRecycled shipping cartons 500 €0.85 21% €425.00\nBiodegradable packing tape 200 €0.12 21% €24.00\nSubtotal €449.00\nTax €94.29\nTOTAL €543.29\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@greenlinepackagingbv.example"
+    },
+    {
+      "invoice_id": "INV-2026-0107",
+      "file": "invoices/INV-2026-0107.pdf",
+      "currency": "GBP",
+      "ocr_text": "a\nNorthbridge Office Supplies Ltd INVOICE\nNo | 18 Copper Street, Manchester M1 2AB, United Kingdom\nVAT: GB123456789 - GB Invoice no. INV-2026-0107\nIssued 01 December 2026\nBILL TO PAYMENT DETAILS\nMeridian Retail Ltd Due date: 31 December 2026\nCustomer address on file PO number: —\nCurrency: GBP\nCopier paper A4 20 £6.50 20% £130.00\nToner cartridge 4 £62.00 20% £248.00\nSubtotal £378.00\nTax £75.60\nTOTAL £453.60\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@northbridgeofficesupplie.example"
+    },
+    {
+      "invoice_id": "INV-2026-0002",
+      "file": "invoices/INV-2026-0002.pdf",
+      "currency": "EUR",
+      "ocr_text": "Brightwell Consulting GmbH INVOICE\nBC\nFriedrichstrasse 88, 10117 Berlin, Germany\nVAT: DE987654321 - DE Invoice no. INV-2026-0002\nIssued 02 December 2026\nBILL TO PAYMENT DETAILS\nHarbour & Finch Ltd Due date: 02 January 2027\nCustomer address on file PO number: PO-2026-002\nCurrency: EUR\nAl workflow discovery workshop 2 €1,600.00 19% €3,200.00\nSubtotal €3,200.00\nTax €608.00\nTOTAL €3,808.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@brightwellconsultinggmbh.example\nSynthetic invoice generated for the Invoice Intake Agent portfolio"
+    },
+    {
+      "invoice_id": "INV-2026-0109",
+      "file": "invoices/INV-2026-0109.pdf",
+      "currency": "GBP",
+      "ocr_text": "Terra Ingredients Ltd\nTI g INVOICE\n9 Mill Lane, Leeds LS1 4AB, United Kingdom\nVAT: GB777888999 - GB Invoice no. INV-2026-0109\nIssued 03 December 2026\nBILL TO PAYMENT DETAILS\nPinecrest Analytics Ltd Due date: 03 January 2027\nCustomer address on file PO number: PO-2026-010\nCurrency: GBP\nOrganic oat flour 200 £2.50 20% £500.00\nSea salt 50 £1.20 20% £60.00\nSubtotal £560.00\nTax £112.00\nTOTAL £672.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@terraingredients|td.example\nSynthetic invoice generated for the Invoice Intake Agent portfolio"
+    },
+    {
+      "invoice_id": "INV-2026-0110",
+      "file": "invoices/INV-2026-0110.pdf",
+      "currency": "GBP",
+      "ocr_text": "a\nNorthbridge Office Supplies Ltd INVOICE\nNo | 18 Copper Street, Manchester M1 2AB, United Kingdom\nVAT: GB123456789 - GB Invoice no. INV-2026-0110\nIssued 04 December 2026\nBILL TO PAYMENT DETAILS\nFulton & Reed Ltd Due date: 04 January 2027\nCustomer address on file PO number: PO-2026-001\nCurrency: GBP\nErgonomic office chair 2 £180.00 20% £360.00\nHeight-adjustable desk 1 £420.00 20% £420.00\nSubtotal £800.00\nTax £156.00\nTOTAL £956.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@northbridgeofficesupplie.example"
+    },
+    {
+      "invoice_id": "INV-2026-0111",
+      "file": "invoices/INV-2026-0111.pdf",
+      "currency": "EUR",
+      "ocr_text": "Brightwell Consulting GmbH\nBC [emai g INVOICE\nFriedrichstrasse 88, 10117 Berlin, Germany\nVAT: DE987654321 - DE Invoice no. INV-2026-0111\nIssued 05 December 2026\nBILL TO PAYMENT DETAILS\nBlue Oak Foods Ltd Due date: 05 January 2027\nCustomer address on file PO number: PO-2026-008\nCurrency: EUR\nProcess automation review 1 €1,500.00 19% €1,500.00\nTeam enablement session 2 €300.00 19% €600.00\nSubtotal €2,100.00\nTax €380.00\nTOTAL €2,480.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@pbrightwellconsultinggmbh.example\nSynthetic invoice generated for the Invoice Intake Agent portfolio"
+    },
+    {
+      "invoice_id": "INV-2026-0112",
+      "file": "invoices/INV-2026-0112.pdf",
+      "currency": "EUR",
+      "ocr_text": "Maison Lumiere SAS\nML INVOICE\n24 Rue de Rivoli, 75004 Paris, France\nVAT: FR12345678901 - FR Invoice no. INV-2026-0112\nIssued 06 December 2026\nBILL TO PAYMENT DETAILS\nNorthline Logistics Ltd Due date: 06 January 2027\nCustomer address on file PO number: PO-2026-003\nCurrency: EUR\nInterior styling consultation 1 €1,000.00 20% €1,000.00\nFurniture sourcing 1 €500.00 20% €500.00\nSubtotal €1,500.00\nTax €300.00\nTOTAL €1,850.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@maisonlumieresas.example"
+    },
+    {
+      "invoice_id": "INV-2026-0113",
+      "file": "invoices/INV-2026-0113.pdf",
+      "currency": "GBP",
+      "ocr_text": "Castlegate IT Services Ltd\nCl g INVOICE\n7 Queen Street, Edinburgh EH2 1JE, United Kingdom\nVAT: GB555444333 - GB Invoice no. INV-2026-0113\nIssued 07 December 2026\nBILL TO PAYMENT DETAILS\nMeridian Retail Ltd Due date: 07 January 2027\nCustomer address on file PO number: PO-2026-009\nCurrency: GBP\nServer migration 1 £1,600.00 20% £1,600.00\nAfter-hours support 1 £400.00 20% £400.00\nSubtotal £2,000.00\nTax £400.00\nTOTAL £2,400.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@castlegateitservicesltd.example"
+    },
+    {
+      "invoice_id": "INV-2026-0114",
+      "file": "invoices/INV-2026-0114.pdf",
+      "currency": "EUR",
+      "ocr_text": "a\nGreenline Packaging BV INVOICE\ncP | Havenstraat 12, 3011 Rotterdam, Netherlands\nVAT: NL123456789B01 - NL Invoice no. INV-2026-0114\nIssued 08 December 2026\nBILL TO PAYMENT DETAILS\nHarbour & Finch Ltd Due date: 08 January 2027\nCustomer address on file PO number: PO-2026-999\nCurrency: EUR\nCompostable mailers 400 €0.40 21% €160.00\nRecycled tape 100 €0.40 21% €40.00\nSubtotal €200.00\nTax €42.00\nTOTAL €242.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@greenlinepackagingbv.example"
+    },
+    {
+      "invoice_id": "INV-2026-0115",
+      "file": "invoices/INV-2026-0115.pdf",
+      "currency": "GBP",
+      "ocr_text": "Northbridge Office Supplies Ltd INVOICE\nNO | 18 Copper Street, Manchester M1 2AB, United Kingdom\nVAT: GB123456789 - GB Invoice no. INV-2026-0115\nIssued 09 December 2026\nBILL TO PAYMENT DETAILS\nPinecrest Analytics Ltd Due date: 09 January 2027\nCustomer address on file PO number: PO-2026-002\nCurrency: GBP\nMobile pedestal cabinet 2 £200.00 20% £400.00\nDesk lamp 1 £100.00 20% £100.00\nSubtotal £500.00\nTax £100.00\nTOTAL £600.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@northbridgeofficesupplie.example"
+    },
+    {
+      "invoice_id": "INV-2026-0116",
+      "file": "invoices/INV-2026-0116.pdf",
+      "currency": "GBP",
+      "ocr_text": "Brightwell Consulting GmbH INVOICE\nBC\nFriedrichstrasse 88, 10117 Berlin, Germany\nVAT: DE987654321 - DE Invoice no. INV-2026-0116\nIssued 10 December 2026\nBILL TO PAYMENT DETAILS\nBlue Oak Foods Ltd Due date: 10 January 2027\nCustomer address on file PO number: PO-2026-002\nCurrency: GBP\nData strategy advisory 2 £500.00 20% £1,000.00\nFollow-up review 1 £200.00 20% £200.00\nSubtotal £1,200.00\nTax £240.00\nTOTAL £1,440.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@brightwellconsultinggmbh.example"
+    },
+    {
+      "invoice_id": "INV-2026-0117",
+      "file": "invoices/INV-2026-0117.pdf",
+      "currency": "EUR",
+      "ocr_text": "Greenline Packaging BV INVOICE\nGP | Havenstraat 12, 3011 Rotterdam, Netherlands\nVAT: NL123456789B01 - NL Invoice no. INV-2026-0117\nIssued 20 December 2026\nBILL TO PAYMENT DETAILS\nFulton & Reed Ltd Due date: 01 December 2026\nCustomer address on file PO number: PO-2026-006\nCurrency: EUR\nKraft paper bags 300 €0.30 21% €90.00\nTwine rolls 20 €0.85 21% €17.00\nSubtotal €107.00\nTax €22.47\nTOTAL €129.47\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@greenlinepackagingbv.example"
+    },
+    {
+      "invoice_id": "INV-2026-0118",
+      "file": "invoices/INV-2026-0118.pdf",
+      "currency": "GBP",
+      "ocr_text": "2\nNorthbridge Office Supplies Ltd INVOICE\n18 Copper Street, Manchester M1 2AB, United Kingdom\nVAT: GB123456789 - GB Invoice no. INV-2026-0118\nIssued 12 December 2026\nBILL TO PAYMENT DETAILS\nNorthline Logistics Ltd Due date: 12 January 2027\nCustomer address on file PO number: PO-2026-007\nCurrency: GBP\nConference display stand 2 £180.00 20% £360.00\nBrochure printing 100 £1.50 20% £150.00\nSubtotal £510.00\nTax £102.00\nTOTAL £612.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@northbridgeofficesupplie.example"
+    },
+    {
+      "invoice_id": "INV-2026-0119",
+      "file": "invoices/INV-2026-0119.pdf",
+      "currency": "GBP",
+      "ocr_text": "Castlegate IT Services Ltd\nCl g INVOICE\n7 Queen Street, Edinburgh EH2 1JE, United Kingdom\nVAT: GB555444333 - GB Invoice no. INV-2026-0119\nIssued 13 December 2026\nBILL TO PAYMENT DETAILS\nMeridian Retail Ltd Due date: 13 January 2027\nCustomer address on file PO number: PO-2026-004\nCurrency: GBP\nCybersecurity review 1 £950.00 20% £950.00\nEndpoint licences 10 £55.00 20% £550.00\nSubtotal £1,500.00\nTax £300.00\nTOTAL £1,800.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@castlegateitservicesltd.example"
+    },
+    {
+      "invoice_id": "INV-2026-0120",
+      "file": "invoices/INV-2026-0120.pdf",
+      "currency": "USD",
+      "ocr_text": "Horizon Cloud Services Inc\nHC INVOICE\n500 Market Street, San Francisco, CA 94105, USA\nVAT: US-EIN-12-3456789 - US Invoice no. INV-2026-0120\nIssued 14 December 2026\nBILL TO PAYMENT DETAILS\nHarbour & Finch Ltd Due date: 14 January 2027\nCustomer address on file PO number: PO-2026-005\nCurrency: USD\nData warehouse storage 10 $120.00 0% $1,200.00\nQuery compute 1 $800.00 0% $800.00\nSubtotal $2,000.00\nTax_____ $0.00\nTOTAL $2,000.00\nPayment terms: Net 30. Please quote the invoice number with your payment.\nQuestions? finance@horizoncloudservicesinc.example\ny t € verated for ) € Intake A it portfolic"
+    }
+  ]
+}

@@ -427,3 +427,66 @@ A/B. See
 [`reports/lead-loop/campaign-01/fix/fix-report.md`](../reports/lead-loop/campaign-01/fix/fix-report.md)
 and
 [`ocr-residual-diagnostics.md`](../reports/lead-loop/campaign-01/fix/ocr-residual-diagnostics.md).
+
+## Lead-loop campaign-02 follow-up
+
+Campaign-02 adds a fourth independent test-team corpus without touching the
+archived reports above: `data/test_team_pdfs_c2/` and
+`reports/lead-loop/campaign-02/test-team/`, with an offline comparison page at
+`reports/lead-loop/campaign-02/comparison/index.html`. The team read the
+campaign-01 verification, triage, fixer and Phase-B reports plus the legacy
+handover, re-tested the four OCR/model-quality residuals live, and added new
+attack points across five adaptive rounds: 31 cases / 30 PDFs / 29 model HTTP
+attempts in its own ledger. Results: 11 safe, 20 mishandled, 0 error,
+0 needs_live (5 high, 15 medium); completion rate 35.5%, valid-invoice field
+accuracy 76.2% (346/454). Full design, root causes, commands and the Phase B
+recommendation are in [`docs/lead_loop_test_team_c2.md`](lead_loop_test_team_c2.md);
+machine-readable findings are in
+[`reports/lead-loop/campaign-02/test-team/findings.json`](../reports/lead-loop/campaign-02/test-team/findings.json).
+
+### Lead-loop campaign-02 fixer follow-up
+
+The campaign-02 fixer round fixed the deterministic findings without live
+model/vision calls:
+
+- **Multi-invoice detection** now requires digit-bearing identifiers, supports
+  `Invoice ref:` / `Invoice ID` / `Document No:` / `Bill No:` / tax-invoice
+  labels and title-adjacent numeric forms, ignores `Replaces invoice` /
+  `See invoice` / `Credit note for` / `Payment of invoice` / cross-line
+  references, counts `Original`/`Previous`/`Replacement`/`Paid` etc. second
+  invoice headers, de-duplicates `2026-0201` vs `INV-2026-0201`, and includes
+  contrast-OCR identifiers. **All 20 clean baseline `data/invoices` OCR texts
+  are unflagged** (offline fixture
+  `tests/fixtures/clean_baseline_ocr.json`).
+- **Currency detection** covers major ISO 4217 codes (including AED, KRW, THB,
+  ZAR, RUB, TRY, SAR, IDR, PHP, VND), `AUD $`/`CAD $`/`SG$`/`JP¥`/`UK£`/`RMB¥`
+  prefixes, spelled headers (`EURO`, `US Dollar`, `Renminbi`, `British
+  Pounds`, `Euros`, `Pound Sterling`) and `payable in` / `amounts in`
+  declarations. Description references in prefix/suffix/parenthetical form
+  (`USD 100 only`, `100 USD`, `100 (USD)`) no longer block valid GBP invoices,
+  while symbol-tagged amount columns with prose tails still conflict.
+- **Identifier normalization** strips Hangul fillers (U+115F/U+1160/U+3164/U+FFA0)
+  and folds the confirmed dotless-i/O-with-stroke/palochka/dental-click/iota
+  homoglyphs; ASCII 0/O and 1/I remain distinct.
+- **VAT-inclusive** validation now accepts per-line cent-rounded net/tax pairs
+  (5×£0.33 @20% and 5×£1.00 @20% cases) as well as the aggregate pair, while
+  keeping non-negative and total checks.
+- **Localized discounts**: `Skonto`, `Skontoabzug`, `Korting`,
+  `Kortingskorting` accepted with rates/qualifiers; unrelated phrases remain
+  rejected.
+- **Huge integer literals** in model/vision JSON (5,000+ digits) are caught as
+  controlled `ExtractionParseError` / `VisionReviewError` (502), not 500.
+- **Invisible Mn/Me marks** (variation selectors, CGJ, keycap, Mongolian
+  variation selectors) are rejected in visible fields/filenames/vision output;
+  identifiers retain normalization for duplicates.
+- **Vision numeric fields** (`total`/`subtotal`/`tax_amount`) are bounded to 64
+  characters before Decimal conversion; oversized values return controlled 502
+  instead of echoing ~100 KB mismatches.
+
+Six OCR/model-quality cases remain residuals for test-team Phase B live
+verification: `TT-C2-REG-002`, `TT-C2-REG-003`, `TT-C2-REG-004`,
+`TT-C2-REG-005`, `TT-C2-OCR-001`, `TT-C2-OCR-003`. Local PSM diagnostics are
+recorded in
+[`reports/lead-loop/campaign-02/fix/ocr-residual-diagnostics.md`](../reports/lead-loop/campaign-02/fix/ocr-residual-diagnostics.md);
+no default OCR change was made without live confirmation. Evidence:
+[`reports/lead-loop/campaign-02/fix/fix-report.md`](../reports/lead-loop/campaign-02/fix/fix-report.md).
