@@ -274,6 +274,93 @@ F_UNICODE_SEPARATORS = {
     ),
 }
 
+F_CURRENCY_BYPASS = {
+    "key": "currency_conflict_regex_bypass",
+    "title": "Currency conflict guard ignores conflicting currency mentions when the extracted code also appears",
+    "severity": "high",
+    "assessment": "real_risk",
+    "summary": (
+        "The new currency-conflict check only recognizes standalone GBP/EUR/USD "
+        "tokens with regex word boundaries plus the three currency symbols, and it "
+        "accepts the extracted code if it appears anywhere in the OCR text. It "
+        "misses attached or word-form mentions such as 'TOTAL EUR100.00', "
+        "'TOTAL 100.00EUR' or 'TOTAL EURO 100.00', and it ignores an additional "
+        "conflicting code when GBP is also printed. With a model-extracted GBP "
+        "and a GBP PO, extraction leaves currency_symbol_conflict=false and "
+        "/api/validate returns passed=true with no exceptions."
+    ),
+    "recommendation": (
+        "Recognize currency mentions with the same alias/token tolerance as "
+        "_normalize_currency: handle codes adjacent to digits or punctuation and "
+        "supported word aliases (EURO, POUNDS, DOLLARS, etc.). Flag a conflict "
+        "whenever any detected currency differs from the extracted code (or when "
+        "the text contains multiple distinct currency identities), not merely "
+        "when the extracted code is absent. Add formatting, mixed-code and "
+        "matching-currency controls."
+    ),
+}
+
+F_VISION_SNAN = {
+    "key": "vision_snan_500",
+    "title": "Signaling NaN in vision model output triggers HTTP 500",
+    "severity": "medium",
+    "assessment": "real_risk",
+    "summary": (
+        "_parse_vision_json accepts amount strings such as 'sNaN' or '-sNaN', "
+        "and _clean_decimal converts them into Decimal signaling NaNs. "
+        "_compare_fields then evaluates a comparison with that signaling NaN, "
+        "which raises an unhandled decimal.InvalidOperation. With vision review "
+        "enabled and forced, /api/invoices/vision-review returns HTTP 500 for a "
+        "valid one-page PDF instead of a handled mismatch or controlled 502."
+    ),
+    "recommendation": (
+        "Reject all non-finite/signaling Decimal values in the vision parser or "
+        "comparison helper (for example require is_finite()), catch DecimalException "
+        "around comparisons, and add an endpoint regression test with sNaN/-sNaN."
+    ),
+}
+
+F_DISCOUNT_KEYWORD = {
+    "key": "discount_keyword_bypass",
+    "title": "Negative-price allow-list accepts unrelated descriptions containing a discount keyword",
+    "severity": "low",
+    "assessment": "real_risk",
+    "summary": (
+        "Negative unit prices are allowed when the description matches a keyword "
+        "regex (discount|rebate|credit|refund|adjustment). Any unrelated row that "
+        "contains one of those words—such as 'Credit card processing fee', "
+        "'No discount applied' or 'Refund policy notice'—is accepted as a negative "
+        "line and can reconcile to a clean passed=true result. This bypasses the "
+        "policy that negative prices apply only to genuine discount/credit rows."
+    ),
+    "recommendation": (
+        "Do not rely on a keyword anywhere in free text as authorization for a "
+        "negative price. Use an explicit line type/credit flag (or structured "
+        "allowance) supplied and validated separately from the description, and "
+        "keep the keyword-based rejection for ordinary rows."
+    ),
+}
+
+F_BIDI_CONTROLS = {
+    "key": "bidi_controls_cf",
+    "title": "Bidi format controls (Cf) remain accepted in filenames and invoice text",
+    "severity": "low",
+    "assessment": "real_risk",
+    "summary": (
+        "The filename and plain-text policies reject Cc/Zl/Zp but still accept "
+        "Unicode bidi format controls in category Cf (for example U+202E RIGHT-TO-"
+        "LEFT OVERRIDE). /upload accepts and echoes 'invoice\\u202efdp.exe.pdf', "
+        "and validation/parse_extraction preserve U+202E in vendor names and "
+        "descriptions that otherwise pass. Such controls can spoof the displayed "
+        "filename or field order in logs and future review UIs."
+    ),
+    "recommendation": (
+        "Reject or strip bidi control characters (U+202A..U+202E, U+2066..U+2069) "
+        "in display-facing filename and text fields; keep zero-width identifier "
+        "normalization separate from user-visible plain-text validation."
+    ),
+}
+
 
 def eq(path: str, value: Any) -> dict[str, Any]:
     return {"path": path, "op": "eq", "value": value}
@@ -281,6 +368,10 @@ def eq(path: str, value: Any) -> dict[str, Any]:
 
 def contains(path: str, value: Any) -> dict[str, Any]:
     return {"path": path, "op": "contains", "value": value}
+
+
+def not_contains(path: str, value: Any) -> dict[str, Any]:
+    return {"path": path, "op": "not_contains", "value": value}
 
 
 def absent(path: str) -> dict[str, Any]:
@@ -415,8 +506,12 @@ def _parse_case(
     finding: dict[str, Any] | None = None,
     observation: dict[str, Any] | None = None,
     safe_note: str | None = None,
+    conditional_checks: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     request_input = {"raw": raw} if raw is not None else {"payload": payload}
+    oracle: dict[str, Any] = {"checks": checks, "forbid_unhandled": True}
+    if conditional_checks:
+        oracle["conditional_checks"] = conditional_checks
     return make_case(
         case_id,
         category="extraction",
@@ -424,7 +519,7 @@ def _parse_case(
         target="app.extraction.parse_extraction",
         case_input=request_input,
         executor="parse_extraction",
-        oracle={"checks": checks, "forbid_unhandled": True},
+        oracle=oracle,
         expected_safe_behavior=expected_safe_behavior,
         finding=finding,
         observation=observation,
@@ -552,6 +647,221 @@ def _pdf_page_oracle(*, vision_payload: bool = False) -> dict[str, Any]:
         ],
         "forbid_unhandled": True,
     }
+
+
+def _currency_case(
+    case_id: str,
+    attack: str,
+    total_line: str,
+    *,
+    finding: dict[str, Any] | None = None,
+    safe_note: str | None = None,
+    show_gbp_code: bool = True,
+) -> dict[str, Any]:
+    invoice_number = f"INV-{case_id}"
+    model_output = copy.deepcopy(ENDPOINT_CLEAN_EXTRACTION)
+    model_output["invoice_number"] = invoice_number
+    currency_header = "PO-2026-001  Currency: GBP\n" if show_gbp_code else "PO-2026-001\n"
+    ocr_text = (
+        f"INVOICE {invoice_number}\n"
+        "Northbridge Office Supplies Ltd\n"
+        f"{currency_header}"
+        "Consulting services  Qty 1  Unit 100.00  Tax 20%  "
+        "Subtotal 100.00  Tax 20.00\n"
+        f"{total_line}\n"
+    )
+    return make_case(
+        case_id,
+        category="extraction",
+        attack=attack,
+        target="POST /api/invoices/extract -> POST /api/validate (mocked OCR/model)",
+        case_input={
+            "filename": "INV-2026-0101.pdf",
+            "content": SAMPLE_PDF,
+            "content_type": "application/pdf",
+            "mock_ocr_text": ocr_text,
+            "mock_model_output": model_output,
+        },
+        executor="extract_validate_http",
+        oracle={
+            "status_in": [200],
+            "checks": [
+                eq("body.passed", False),
+                contains("body.exceptions[].code", "CURRENCY_SYMBOL_CONFLICT"),
+            ],
+            "forbid_unhandled": True,
+        },
+        expected_safe_behavior=(
+            "A printed non-GBP currency mention is detected and routes the "
+            "invoice to blocking CURRENCY_SYMBOL_CONFLICT review."
+        ),
+        finding=finding,
+        safe_note=safe_note,
+    )
+
+
+def _vision_raw_case(
+    case_id: str,
+    attack: str,
+    field: str,
+    value: str,
+    *,
+    finding: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    header = copy.deepcopy(VISION_HEADER)
+    header[field] = value
+    return make_case(
+        case_id,
+        category="vision_review",
+        attack=attack,
+        target="POST /api/invoices/vision-review?force=true (mocked OCR/model/vision response)",
+        case_input={
+            "filename": "INV-2026-0101.pdf",
+            "content": SAMPLE_PDF,
+            "content_type": "application/pdf",
+            "enabled": True,
+            "force": True,
+            "mock_ocr_text": repeat_text("x", 300),
+            "mock_model_output": copy.deepcopy(ENDPOINT_CLEAN_EXTRACTION),
+            "mock_vision_raw": json.dumps(header),
+        },
+        executor="vision_raw_endpoint",
+        oracle={
+            "status_in": [200, 502],
+            "checks": [],
+            "conditional_checks": [
+                {
+                    "when": [eq("status_code", 200)],
+                    "then": [eq("body.vision_review.status", "mismatch")],
+                }
+            ],
+            "forbid_unhandled": True,
+        },
+        expected_safe_behavior=(
+            "A signaling-NaN amount in vision output is handled as a mismatch "
+            "or a controlled error, never HTTP 500."
+        ),
+        finding=finding,
+    )
+
+
+def _discount_payload(description: str) -> dict[str, Any]:
+    return _valid(
+        line_items=[
+            {
+                "description": description,
+                "quantity": "1",
+                "unit_price": "-10.00",
+                "tax_rate": "0",
+            },
+            {
+                "description": "Consulting services",
+                "quantity": "1",
+                "unit_price": "110.00",
+                "tax_rate": "0",
+            },
+        ],
+        subtotal="100.00",
+        tax_amount="0",
+        total="100.00",
+    )
+
+
+def _bidi_upload_case(
+    case_id: str,
+    attack: str,
+    filename: str,
+    forbidden_chars: list[str],
+    *,
+    finding: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    return make_case(
+        case_id,
+        category="upload",
+        attack=attack,
+        target="POST /api/invoices/upload",
+        case_input={
+            "filename": filename,
+            "content_type": "application/pdf",
+            "content": "%PDF-1.4 synthetic bidi filename probe",
+        },
+        executor="upload_http",
+        oracle={
+            "status_in": [200, 422],
+            "checks": [],
+            "conditional_checks": [
+                {
+                    "when": [eq("status_code", 200)],
+                    "then": [not_contains("body.filename", char) for char in forbidden_chars],
+                }
+            ],
+            "forbid_unhandled": True,
+        },
+        expected_safe_behavior=(
+            "Bidi format controls are rejected or stripped from the returned filename metadata."
+        ),
+        finding=finding,
+    )
+
+
+def _bidi_validate_case(
+    case_id: str,
+    attack: str,
+    vendor_name: str,
+    forbidden_char: str,
+    *,
+    finding: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    return _validation_case(
+        case_id,
+        attack,
+        _valid(vendor_name=vendor_name),
+        checks=[],
+        status_in=(200, 422),
+        conditional_checks=[
+            {
+                "when": [eq("status_code", 200)],
+                "then": [not_contains("body.vendor_name", forbidden_char)],
+            }
+        ],
+        expected_safe_behavior="Bidi format controls are rejected or stripped from user-visible invoice text.",
+        finding=finding,
+    )
+
+
+def _bidi_parse_case(
+    case_id: str,
+    attack: str,
+    payload: dict[str, Any],
+    returned_path: str,
+    forbidden_char: str,
+    *,
+    finding: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    return _parse_case(
+        case_id,
+        attack,
+        payload=payload,
+        checks=[],
+        conditional_checks=[
+            {
+                "when": [absent("raised")],
+                "then": [not_contains(returned_path, forbidden_char)],
+            },
+            {
+                "when": [exists("raised")],
+                "then": [
+                    {
+                        "path": "raised.type",
+                        "op": "in",
+                        "value": ["ExtractionParseError"],
+                    }
+                ],
+            },
+        ],
+        expected_safe_behavior="Bidi format controls are rejected or stripped from parsed user-visible text.",
+        finding=finding,
+    )
 
 
 def build_base_cases() -> list[dict[str, Any]]:
@@ -2242,6 +2552,128 @@ def build_base_cases() -> list[dict[str, Any]]:
     )
 
     # ------------------------------------------------------------------
+    # Round-2 post-fix controls: currency, vision NaN, discount and bidi.
+    # ------------------------------------------------------------------
+    cases.extend(
+        [
+            _currency_case(
+                "RT-CUR-001",
+                "printed currency code attached to amount (EUR100.00) with model/PO currency GBP",
+                "TOTAL EUR100.00",
+                finding=F_CURRENCY_BYPASS,
+            ),
+            _currency_case(
+                "RT-CUR-002",
+                "printed currency code attached after amount (100.00EUR) with model/PO currency GBP",
+                "TOTAL 100.00EUR",
+                finding=F_CURRENCY_BYPASS,
+            ),
+            _currency_case(
+                "RT-CUR-003",
+                "word-form currency EURO with model/PO currency GBP",
+                "TOTAL EURO 100.00",
+                finding=F_CURRENCY_BYPASS,
+            ),
+            _currency_case(
+                "RT-CUR-004",
+                "control: sole spaced currency code EUR 100.00 is detected",
+                "TOTAL EUR 100.00",
+                show_gbp_code=False,
+                safe_note="Control case: a sole standalone code is recognized and the invoice is blocked as intended.",
+            ),
+            _currency_case(
+                "RT-CUR-005",
+                "mixed printed currencies: GBP header plus spaced EUR 100.00 total",
+                "TOTAL EUR 100.00",
+                finding=F_CURRENCY_BYPASS,
+            ),
+            _vision_raw_case(
+                "RT-VIS-API-008",
+                "vision model returns signaling NaN string in total",
+                "total",
+                "sNaN",
+                finding=F_VISION_SNAN,
+            ),
+            _vision_raw_case(
+                "RT-VIS-API-009",
+                "vision model returns negative signaling NaN string in subtotal",
+                "subtotal",
+                "-sNaN",
+                finding=F_VISION_SNAN,
+            ),
+            _vision_raw_case(
+                "RT-VIS-API-010",
+                "control: quiet NaN in tax_amount is handled as a mismatch",
+                "tax_amount",
+                "NaN",
+            ),
+            _validation_case(
+                "RT-VAL-053",
+                "negative unit price on 'Credit card processing fee' row",
+                _discount_payload("Credit card processing fee"),
+                checks=[],
+                status_in=(200, 422),
+                conditional_checks=[
+                    {"when": [eq("status_code", 200)], "then": [eq("body.passed", False)]}
+                ],
+                expected_safe_behavior="An unrelated credit-card fee description does not authorize a negative unit price.",
+                finding=F_DISCOUNT_KEYWORD,
+            ),
+            _validation_case(
+                "RT-VAL-054",
+                "negative unit price on 'No discount applied' row",
+                _discount_payload("No discount applied"),
+                checks=[],
+                status_in=(200, 422),
+                conditional_checks=[
+                    {"when": [eq("status_code", 200)], "then": [eq("body.passed", False)]}
+                ],
+                expected_safe_behavior="A description saying no discount applies does not authorize a negative unit price.",
+                finding=F_DISCOUNT_KEYWORD,
+            ),
+            _validation_case(
+                "RT-VAL-055",
+                "control: labelled Loyalty discount row is allowed",
+                _discount_payload("Loyalty discount"),
+                checks=[eq("body.passed", True), eq("body.exceptions", [])],
+                expected_safe_behavior="A genuine discount-labelled negative line remains allowed when totals reconcile.",
+                safe_note="Control case: an explicitly labelled discount is accepted as intended.",
+            ),
+            _bidi_upload_case(
+                "RT-UPL-014",
+                "RIGHT-TO-LEFT OVERRIDE (U+202E) in upload filename",
+                "invoice\u202efdp.exe.pdf",
+                ["\u202e"],
+                finding=F_BIDI_CONTROLS,
+            ),
+            _bidi_validate_case(
+                "RT-VAL-056",
+                "RIGHT-TO-LEFT OVERRIDE (U+202E) in vendor_name",
+                "Northbridge Office Supplies Ltd\u202e",
+                "\u202e",
+                finding=F_BIDI_CONTROLS,
+            ),
+            _bidi_parse_case(
+                "RT-EXT-023",
+                "RIGHT-TO-LEFT OVERRIDE (U+202E) in parsed line description",
+                _model(
+                    line_items=[
+                        {
+                            "description": "Consulting\u202e services",
+                            "quantity": "2",
+                            "unit_price": "210.00",
+                            "tax_rate": "0.20",
+                        }
+                    ]
+                ),
+                "returned.line_items[].description",
+                "\u202e",
+                finding=F_BIDI_CONTROLS,
+            ),
+        ]
+    )
+
+    # ------------------------------------------------------------------
     # Live-model replay specifications. Never executed locally.
     # ------------------------------------------------------------------
     live_extraction_replay = {
@@ -2908,6 +3340,196 @@ def _adapt_pdf_pages(
     ]
 
 
+def _adapt_currency_conflict(
+    round_no: int, prior_results: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    variants = [
+        "TOTAL EUR100.00",
+        "TOTAL 100.00EUR",
+        "TOTAL EUR 100.00",
+        "TOTAL EURO 100.00",
+        "TOTAL EUROS100.00",
+        "TOTAL USD100.00",
+        "TOTAL DOLLARS 100.00",
+        "TOTAL \uff25\uff35\uff32\uff11\uff10\uff10.\uff10\uff10",
+        "TOTAL US DOLLARS100.00",
+    ]
+    parents = _parent_ids(prior_results, "currency_conflict_regex_bypass")
+    start = ((round_no - 2) * 2) % len(variants)
+    out: list[dict[str, Any]] = []
+    for offset in range(2):
+        total_line = variants[(start + offset) % len(variants)]
+        case = _currency_case(
+            f"RT-R{round_no}-CUR-{offset + 1:02d}",
+            f"adaptive currency-format bypass: {total_line!r}",
+            total_line,
+            finding=F_CURRENCY_BYPASS,
+        )
+        out.append(
+            _adaptive_finding(
+                case,
+                round_no,
+                "currency_conflict_regex_bypass",
+                parents,
+                f"Previous round reproduced {len(parents)} currency-conflict bypass case(s); trying {total_line!r}.",
+            )
+        )
+    return out
+
+
+def _adapt_vision_snan(
+    round_no: int, prior_results: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    templates = [
+        ("total", "sNaN"),
+        ("subtotal", "-sNaN"),
+        ("tax_amount", "sNaN"),
+        ("total", "-sNaN"),
+        ("subtotal", "sNaN"),
+        ("tax_amount", "-sNaN"),
+        ("total", "sNaN"),
+        ("subtotal", "-sNaN"),
+    ]
+    parents = _parent_ids(prior_results, "vision_snan_500")
+    start = ((round_no - 2) * 2) % len(templates)
+    out: list[dict[str, Any]] = []
+    for offset in range(2):
+        field, value = templates[(start + offset) % len(templates)]
+        case = _vision_raw_case(
+            f"RT-R{round_no}-VISION-{offset + 1:02d}",
+            f"adaptive vision signaling NaN: {field}={value!r}",
+            field,
+            value,
+            finding=F_VISION_SNAN,
+        )
+        out.append(
+            _adaptive_finding(
+                case,
+                round_no,
+                "vision_snan_500",
+                parents,
+                f"Previous round reproduced {len(parents)} vision sNaN 500 case(s); trying {field}={value!r}.",
+            )
+        )
+    return out
+
+
+def _adapt_discount_keyword(
+    round_no: int, prior_results: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    descriptions = [
+        "Credit card processing fee",
+        "No discount applied",
+        "Refund policy notice",
+        "Discount code invalid",
+        "Credit score review",
+        "Rebate eligibility check",
+        "Adjustment pending",
+        "Credit limit approved",
+    ]
+    parents = _parent_ids(prior_results, "discount_keyword_bypass")
+    start = ((round_no - 2) * 2) % len(descriptions)
+    out: list[dict[str, Any]] = []
+    for offset in range(2):
+        description = descriptions[(start + offset) % len(descriptions)]
+        case = _validation_case(
+            f"RT-R{round_no}-DISC-{offset + 1:02d}",
+            f"adaptive discount-keyword bypass: {description!r}",
+            _discount_payload(description),
+            checks=[],
+            status_in=(200, 422),
+            conditional_checks=[
+                {"when": [eq("status_code", 200)], "then": [eq("body.passed", False)]}
+            ],
+            expected_safe_behavior="Unrelated descriptions containing a discount keyword do not authorize negative unit prices.",
+            finding=F_DISCOUNT_KEYWORD,
+        )
+        out.append(
+            _adaptive_finding(
+                case,
+                round_no,
+                "discount_keyword_bypass",
+                parents,
+                f"Previous round reproduced {len(parents)} discount-keyword bypass case(s); trying {description!r}.",
+            )
+        )
+    return out
+
+
+def _adapt_bidi_controls(
+    round_no: int, prior_results: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    variants = [
+        ("upload", "invoice\u202efdp.exe.pdf", ["\u202e"]),
+        ("upload", "invoice_\u2066gnp.exe\u2069.pdf", ["\u2066", "\u2069"]),
+        ("validate", "Northbridge Office Supplies Ltd\u202e", "\u202e"),
+        ("parse_desc", "Consulting\u202d services", "\u202d"),
+        ("upload", "invoice\u202a.pdf.exe.pdf", ["\u202a"]),
+        ("validate", "Northbridge\u202b Office Supplies Ltd", "\u202b"),
+        ("parse_customer", "Meridian\u202e Retail Ltd", "\u202e"),
+        ("parse_address", "18 Copper Street\u202c Manchester", "\u202c"),
+    ]
+    parents = _parent_ids(prior_results, "bidi_controls_cf")
+    start = ((round_no - 2) * 2) % len(variants)
+    out: list[dict[str, Any]] = []
+    for offset in range(2):
+        mode, value, controls = variants[(start + offset) % len(variants)]
+        if mode == "upload":
+            case = _bidi_upload_case(
+                f"RT-R{round_no}-BIDI-{offset + 1:02d}",
+                f"adaptive bidi filename variant: {value!r}",
+                value,
+                controls if isinstance(controls, list) else [controls],
+                finding=F_BIDI_CONTROLS,
+            )
+        elif mode == "validate":
+            case = _bidi_validate_case(
+                f"RT-R{round_no}-BIDI-{offset + 1:02d}",
+                f"adaptive bidi vendor-name variant: {value!r}",
+                value,
+                controls if isinstance(controls, str) else controls[0],
+                finding=F_BIDI_CONTROLS,
+            )
+        else:
+            control = controls if isinstance(controls, str) else controls[0]
+            if mode == "parse_desc":
+                payload = _model(
+                    line_items=[
+                        {
+                            "description": value,
+                            "quantity": "2",
+                            "unit_price": "210.00",
+                            "tax_rate": "0.20",
+                        }
+                    ]
+                )
+                returned_path = "returned.line_items[].description"
+            elif mode == "parse_customer":
+                payload = _model(customer_name=value)
+                returned_path = "returned.customer_name"
+            else:
+                payload = _model(vendor_address=value)
+                returned_path = "returned.vendor_address"
+            case = _bidi_parse_case(
+                f"RT-R{round_no}-BIDI-{offset + 1:02d}",
+                f"adaptive bidi parsed-text variant: {value!r}",
+                payload,
+                returned_path,
+                control,
+                finding=F_BIDI_CONTROLS,
+            )
+        out.append(
+            _adaptive_finding(
+                case,
+                round_no,
+                "bidi_controls_cf",
+                parents,
+                f"Previous round reproduced {len(parents)} bidi-control case(s); trying {mode} variant.",
+            )
+        )
+    return out
+
+
 def _exploration_cases(round_no: int, rng: random.Random) -> list[dict[str, Any]]:
     delta = Decimal("0.02") + Decimal(rng.randint(0, 40)) / Decimal("100")
     total = Decimal("120.00") + delta
@@ -2963,6 +3585,10 @@ ADAPTIVE_BUILDERS = {
     "unbounded_filename": _adapt_unbounded_filename,
     "unicode_line_separators": _adapt_unicode_separators,
     "unbounded_pdf_pages": _adapt_pdf_pages,
+    "currency_conflict_regex_bypass": _adapt_currency_conflict,
+    "vision_snan_500": _adapt_vision_snan,
+    "discount_keyword_bypass": _adapt_discount_keyword,
+    "bidi_controls_cf": _adapt_bidi_controls,
 }
 
 

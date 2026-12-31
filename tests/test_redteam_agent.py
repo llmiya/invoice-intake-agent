@@ -54,7 +54,12 @@ def test_base_catalogue_covers_required_surfaces_and_has_required_fields() -> No
     ):
         assert endpoint in targets
     executors_used = {case["executor"] for case in cases}
-    assert {"render_pdf_pages", "vision_page_payload"} <= executors_used
+    assert {
+        "render_pdf_pages",
+        "vision_page_payload",
+        "extract_validate_http",
+        "vision_raw_endpoint",
+    } <= executors_used
 
 
 def test_materializers_are_compact_bounded_and_deterministic() -> None:
@@ -266,6 +271,35 @@ def test_new_adaptive_families_activate_from_new_findings() -> None:
     assert pdf_case["parent_case_ids"] == ["RT-PDF-001"]
     assert pdf_case["finding"]["key"] == "unbounded_pdf_pages"
     assert not any(case_id.startswith("RT-R2-NONFINITE") for case_id in ids)
+
+
+def test_round2_control_families_activate_from_new_findings() -> None:
+    prior = [
+        {"case_id": "RT-CUR-001", "verdict": "suspected_finding", "finding_key": "currency_conflict_regex_bypass"},
+        {"case_id": "RT-VIS-API-008", "verdict": "suspected_finding", "finding_key": "vision_snan_500"},
+        {"case_id": "RT-VAL-053", "verdict": "suspected_finding", "finding_key": "discount_keyword_bypass"},
+        {"case_id": "RT-UPL-014", "verdict": "suspected_finding", "finding_key": "bidi_controls_cf"},
+    ]
+    cases = catalog.build_adaptive_cases(2, prior, random.Random(1))
+    ids = {case["case_id"] for case in cases}
+    assert len(cases) == 10
+    for expected_id in (
+        "RT-R2-CUR-01",
+        "RT-R2-CUR-02",
+        "RT-R2-VISION-01",
+        "RT-R2-VISION-02",
+        "RT-R2-DISC-01",
+        "RT-R2-DISC-02",
+        "RT-R2-BIDI-01",
+        "RT-R2-BIDI-02",
+        "RT-R2-EXPL-01",
+        "RT-R2-EXPL-02",
+    ):
+        assert expected_id in ids
+    assert all(case["round"] == 2 for case in cases)
+    currency_case = next(case for case in cases if case["case_id"] == "RT-R2-CUR-01")
+    assert currency_case["parent_case_ids"] == ["RT-CUR-001"]
+    assert currency_case["finding"]["key"] == "currency_conflict_regex_bypass"
 
 
 def test_network_guard_blocks_and_counts_outbound_attempts() -> None:

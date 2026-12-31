@@ -16,7 +16,7 @@ This is a reproducible field-level evaluation of the batch extraction report
 | Header and amount fields | 220 / 220 |
 | Line-item rows | 40 |
 | Line-item fields (`description`, `quantity`, `unit_price`, `tax_rate`) | 160 / 160 |
-| Pytest tests | 89 passed (41 original + 39 white-team regression + 9 red-team) |
+| Pytest tests | 139 passed (local; includes white-team regressions and red-team/test-team harness tests) |
 
 The full per-field report is [`reports/day04_accuracy.md`](../reports/day04_accuracy.md).
 The machine-readable failure list is [`reports/day04_failures.json`](../reports/day04_failures.json);
@@ -91,7 +91,7 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 
 # 4. Tests (no network or API key needed)
 .venv/bin/python -m pytest -q
-#    89 passed (2026-12-31; includes vision review, white-team and red-team tests)
+#    139 passed (2026-12-31; includes vision review, white-team, red-team and test-team tests)
 
 # 5. Validation-label regression check
 .venv/bin/python scripts/check_dataset.py

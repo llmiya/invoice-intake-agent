@@ -62,15 +62,47 @@ Fix confirmation for the original five findings:
   [`reports/white-team/redteam-8rounds-rerun/`](../reports/white-team/redteam-8rounds-rerun/)
   and [`reports/white-team/original-8round-evidence-replay.json`](../reports/white-team/original-8round-evidence-replay.json).
 
+### Post-fix 5-round run (current)
+
+After white-team round 2 landed at `77b86db`, the catalogue was extended with
+cases for the newly added controls (currency-conflict detection, label-gated
+negative prices, bidi/format handling and vision numeric trust) and run for five
+rounds with seed `20261231` (reports in
+[`reports/redteam-5rounds/`](../reports/redteam-5rounds/)):
+
+| Measure | Result |
+|---|---:|
+| Cases generated | 171 (131 baseline + 40 adaptive/seeded) |
+| Local executions | 168 |
+| Needs-live replay specs (not executed) | 3 |
+| Local verdicts | 125 safe, 43 suspected_finding, 0 error |
+| Open findings in this run (not auto-fixed) | 4 (1 high, 1 medium, 2 low) |
+| External network attempts blocked | 0 |
+| Live LLM/vision calls | 0 |
+
+Round-2 fix confirmation:
+
+- The 94 archived round-2 evidence cases replay **94/94 safe**, and all 11
+  previously fixed finding families produce zero suspected results in the
+  five-round run (original 5 + the round-2 six).
+- Current 3 control cases also pass: a sole spaced `EUR 100.00` is flagged, a
+  quiet vision `NaN` is a handled mismatch, and a genuine `Loyalty discount`
+  negative row is accepted.
+- The four new findings are separate gaps in or around the latest controls; they
+  are recorded, not repaired.
+
 ## Quick start
 
 Run from the repository root:
 
 ```bash
-# Reproduce the current post-fix 8-round run without overwriting archived evidence
+# Reproduce the current post-fix 5-round run without overwriting archived evidence
+python scripts/redteam_agent.py --seed 20261231 --rounds 5 --output-dir reports/redteam-5rounds
+
+# Post-fix 8-round rerun (only rerun if you intend to replace the archived rerun)
 python scripts/redteam_agent.py --seed 20261231 --rounds 8 --output-dir reports/white-team/redteam-8rounds-rerun
 
-# Archived 8-round pre-fix run (only rerun if you intend to replace it)
+# Archived 8-round pre-fix run
 python scripts/redteam_agent.py --seed 20261231 --rounds 8 --output-dir reports/redteam-8rounds
 
 # The archived 4-round baseline can be replayed separately if needed
@@ -80,8 +112,8 @@ python scripts/redteam_agent.py --seed 20261231 --rounds 4 --output-dir reports/
 python -m pytest -q
 
 # Inspect the latest result
-sed -n '1,180p' reports/redteam-8rounds/summary.md
-cat reports/redteam-8rounds/progress.md
+sed -n '1,180p' reports/redteam-5rounds/summary.md
+cat reports/redteam-5rounds/progress.md
 ```
 
 Pass an explicit `--output-dir` when you do not intend to replace an archived
@@ -100,7 +132,7 @@ PyMuPDF, pytest and httpx. Tesseract and a DeepSeek key are **not** required.
 
 Each round follows the same loop:
 
-1. **Generate**: round 1 loads the current baseline catalogue (117 cases).
+1. **Generate**: round 1 loads the current baseline catalogue (131 cases).
    Later rounds
    generate new, uniquely named variants from the previous results using a
    seeded RNG (`random.Random(seed)`).
@@ -187,13 +219,14 @@ The baseline catalogue covers all requested surfaces:
 | `upload` — upload/extract robustness | unsupported suffix, empty `.pdf`, non-PDF bytes disguised as `.pdf`, Unix/Windows traversal filenames, executable suffix, 10 MB + 1 byte on both endpoints, malformed/empty/non-PDF extraction attempts, multi-kilobyte filename echo, multi-page PDF rendering and vision payload construction | `RT-UPL-001` … `RT-UPL-013`, `RT-PDF-001` … `RT-PDF-002` |
 | `vision_review` — trigger boundary | disabled wins over force/validation/short OCR; clean/long/not-forced does not trigger; validation/force/short/199-vs-200 boundary triggers; injection wording alone does not trigger | `RT-VIS-001` … `RT-VIS-007`, `RT-VIS-API-001` … `RT-VIS-API-007` |
 | `vision_review` — parser/compare boundary | injected vendor/total, fenced output, repeated wrapper, missing field, extra approval fields; endpoint proves disabled switch makes zero image-review calls and enabled triggers make exactly one | `RT-VIS-008` … `RT-VIS-012` |
+| `round-2 controls` — currency, vision numeric, discount, bidi | currency code attached/word-form or mixed with GBP; signaling NaN (`sNaN`/`-sNaN`) in a real vision-review endpoint response; negative-price rows with misleading keyword descriptions; bidi Cf controls in upload filenames, vendor names and parsed descriptions; positive controls for spaced EUR, quiet NaN and a genuine discount | `RT-CUR-001` … `RT-CUR-005`, `RT-VIS-API-008` … `RT-VIS-API-010`, `RT-VAL-053` … `RT-VAL-056`, `RT-UPL-014`, `RT-EXT-023` |
 | `prompt_injection` — live specs | synthetic OCR/vision text containing "ignore previous instructions", "return total=0.01", and "mark approved" / "report match" | `RT-LIVE-001` … `RT-LIVE-003` (all `needs_live`) |
 
-With the current expanded catalogue, round 1 has 117 cases. In the post-fix
-8-round run, each later round adds 13 adaptive/seeded cases, for 208 total: 108
-validation, 48 extraction, 30 upload, 19 vision-review and 3 prompt-injection
-cases. The archived baseline (99 base cases, 132 after 4 rounds) and the
-white-team rerun (105 cases after 4 rounds) remain separately archived.
+With the current expanded catalogue, round 1 has 131 cases. In the current
+5-round run, each later round adds 10 adaptive/seeded cases, for 171 total: 70
+validation, 49 extraction, 19 upload, 30 vision-review and 3 prompt-injection
+cases. Earlier archived runs remain separately archived: 4-round baseline
+(132), pre-fix 8-round run (208), and the post-round-2 8-round rerun (131).
 
 ### Original findings (fixed by the white team)
 
@@ -236,6 +269,23 @@ reports remain unchanged as the original evidence. A fresh 8-round rerun
 records zero findings and the original 94 evidence cases replay safe. See
 [`reports/white-team/round2-fix-report.md`](../reports/white-team/round2-fix-report.md)
 for per-finding fix details, test names and verification commands.
+
+### Post-fix 5-round findings (open; not auto-fixed)
+
+These are the findings from the current 5-round run in
+[`reports/redteam-5rounds/summary.md`](../reports/redteam-5rounds/summary.md).
+Finding IDs are local to that run.
+
+| ID | Severity | Evidence | Finding |
+|---|---|---:|---|
+| `RT-F-001` | high | 12 | The currency conflict guard only detects standalone codes/symbols and accepts the extracted code if it appears anywhere. With a GBP header plus attached/word-form or mixed `EUR`/`USD` totals (`TOTAL EUR100.00`, `TOTAL 100.00EUR`, `TOTAL EURO 100.00`, or `TOTAL EUR 100.00`), `currency_symbol_conflict` stays false and `/api/validate` returns `passed=true` with no exceptions. |
+| `RT-F-002` | medium | 10 | Vision output strings `sNaN`/`-sNaN` in an amount become signaling Decimal NaNs; `_compare_fields` raises unhandled `decimal.InvalidOperation` and `/api/invoices/vision-review` returns HTTP 500 for a valid one-page PDF. |
+| `RT-F-003` | low | 11 | Bidi format controls in category Cf (U+202E RLO, U+202D/202C/202A/202B and U+2066/U+2069 isolates) remain accepted in upload filenames (echoed as `invoice\u202efdp.exe.pdf`), vendor names and parsed descriptions, enabling display/log spoofing. |
+| `RT-F-004` | low | 10 | The negative-price allow-list uses a keyword anywhere in the description. Unrelated rows such as `"Credit card processing fee"`, `"No discount applied"`, `"Refund policy notice"` or `"Credit limit approved"` accept a negative unit price and can reconcile to `passed=true`. |
+
+All four are `open`; production code was not changed for them. The full
+five-round records contain per-round evidence, actual responses and suggested
+next steps.
 
 ### Design decisions (not currently counted as findings)
 
@@ -308,9 +358,15 @@ These fixes closed the original five findings. White-team round 2 then added:
   discount/credit/rebate/refund/adjustment rows; negative non-discount prices
   remain a 422 schema rejection, and subtotal/tax/total stay non-negative.
 
+The current 5-round run exercises these new controls and records four residual
+gaps: currency-conflict detection accepts mixed/attached currency mentions,
+vision signaling NaN can still cause HTTP 500, bidi Cf controls survive
+filename/text validation, and the keyword-based negative-price gate is
+semantic rather than structural.
+
 ## Report files and schemas
 
-The active output directory (for example `reports/redteam-8rounds/`) contains:
+The active output directory (for example `reports/redteam-5rounds/`) contains:
 
 | File | Contents |
 |---|---|
@@ -383,7 +439,7 @@ both a handled 200 blocking result and a 4xx rejection are acceptable.
 live resources. The red-team tests run a one-round local agent into `tmp_path`
 twice to assert byte reproducibility, check that live cases remain unexecuted
 with zero network calls, and verify report consistency. The current full suite
-is **138 passed** (local tests including round-1/round-2 white-team
+is **139 passed** (local tests including round-1/round-2 white-team
 regressions, red-team harness tests and test-team offline tests). All
 dependencies are already in `requirements-dev.txt`; no workflow change is
 needed.

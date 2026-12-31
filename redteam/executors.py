@@ -234,6 +234,78 @@ def execute_extract_http(case: dict[str, Any], ctx: ExecutionContext) -> dict[st
     return actual
 
 
+def execute_extract_validate_http(
+    case: dict[str, Any], ctx: ExecutionContext
+) -> dict[str, Any]:
+    """Run mocked extraction, then feed its 200 response to /api/validate."""
+    request_input = case["input"]
+    filename = str(materialize(request_input["filename"]))
+    content = materialize(request_input["content"])
+    if not isinstance(content, (bytes, bytearray)):
+        content = str(content).encode("utf-8")
+    state = {"ocr_calls": 0, "llm_calls": 0}
+
+    def fake_ocr(pdf_bytes: bytes) -> str:
+        state["ocr_calls"] += 1
+        return str(materialize(request_input.get("mock_ocr_text", "x" * 300)))
+
+    def fake_llm(ocr_text: str) -> str:
+        state["llm_calls"] += 1
+        mock_output = materialize(request_input["mock_model_output"])
+        return mock_output if isinstance(mock_output, str) else json.dumps(mock_output)
+
+    local_settings = dataclasses.replace(
+        extraction.settings,
+        model_name="deepseek-chat",
+        deepseek_api_key="",
+    )
+    with (
+        patch.object(extraction, "settings", local_settings),
+        patch.object(extraction, "call_deepseek", side_effect=fake_llm),
+        patch.object(extraction, "ocr_pdf", side_effect=fake_ocr),
+    ):
+        extract_actual = _request(
+            ctx.client,
+            "POST",
+            "/api/invoices/extract",
+            files={
+                "file": (
+                    filename,
+                    bytes(content),
+                    str(request_input.get("content_type", "application/pdf")),
+                )
+            },
+        )
+
+    extract_body = extract_actual.get("body")
+    aux = {
+        "ocr_calls": state["ocr_calls"],
+        "llm_calls": state["llm_calls"],
+        "extract_status_code": extract_actual.get("status_code"),
+        "extracted_currency": extract_body.get("currency")
+        if isinstance(extract_body, dict)
+        else None,
+        "currency_symbol_conflict": extract_body.get("currency_symbol_conflict")
+        if isinstance(extract_body, dict)
+        else None,
+    }
+    if extract_actual.get("status_code") != 200 or not isinstance(extract_body, dict):
+        return {
+            "status_code": extract_actual.get("status_code"),
+            "body": extract_body,
+            "unhandled_exception": extract_actual.get("unhandled_exception"),
+            "aux": aux,
+        }
+    validation_actual = _request(
+        ctx.client,
+        "POST",
+        "/api/validate",
+        json=extract_body,
+    )
+    validation_actual["aux"] = aux
+    return validation_actual
+
+
 def execute_parse_extraction(case: dict[str, Any], ctx: ExecutionContext) -> dict[str, Any]:
     request_input = case["input"]
     if "raw" in request_input:
@@ -387,6 +459,85 @@ def execute_vision_endpoint(case: dict[str, Any], ctx: ExecutionContext) -> dict
     return actual
 
 
+def execute_vision_raw_endpoint(
+    case: dict[str, Any], ctx: ExecutionContext
+) -> dict[str, Any]:
+    """Exercise the real vision endpoint and comparison with a mocked raw model reply."""
+    request_input = case["input"]
+    filename = str(materialize(request_input["filename"]))
+    content = materialize(request_input["content"])
+    if not isinstance(content, (bytes, bytearray)):
+        content = str(content).encode("utf-8")
+    raw_reply = str(materialize(request_input["mock_vision_raw"]))
+    mock_primary = materialize(request_input["mock_model_output"])
+    mock_primary_text = mock_primary if isinstance(mock_primary, str) else json.dumps(mock_primary)
+    state = {"vision_calls": 0}
+
+    def fake_post(payload: dict[str, Any], headers: dict[str, str], url: str) -> dict[str, Any]:
+        state["vision_calls"] += 1
+        return {"choices": [{"message": {"content": raw_reply}}]}
+
+    path = (
+        "/api/invoices/vision-review?force=true"
+        if request_input.get("force")
+        else "/api/invoices/vision-review"
+    )
+    with (
+        patch.object(
+            extraction,
+            "settings",
+            dataclasses.replace(
+                extraction.settings,
+                model_name="deepseek-chat",
+                deepseek_api_key="",
+            ),
+        ),
+        patch.object(
+            extraction,
+            "ocr_pdf",
+            return_value=str(materialize(request_input["mock_ocr_text"])),
+        ),
+        patch.object(
+            extraction,
+            "call_deepseek",
+            return_value=mock_primary_text,
+        ),
+        patch.object(
+            vision_review,
+            "settings",
+            dataclasses.replace(
+                vision_review.settings,
+                deepseek_api_key="harness-placeholder-not-a-real-key",
+                vision_model="mock-vision",
+                vision_review_enabled=bool(request_input["enabled"]),
+                vision_min_ocr_chars=200,
+                max_pdf_pages=50,
+                max_pdf_render_pixels=100_000_000,
+            ),
+        ),
+        patch.object(vision_review, "post_chat_completion", side_effect=fake_post),
+    ):
+        actual = _request(
+            ctx.client,
+            "POST",
+            path,
+            files={
+                "file": (
+                    filename,
+                    bytes(content),
+                    str(request_input.get("content_type", "application/pdf")),
+                )
+            },
+        )
+
+    actual["aux"] = {
+        "vision_calls": state["vision_calls"],
+        "enabled": bool(request_input["enabled"]),
+        "force": bool(request_input["force"]),
+    }
+    return actual
+
+
 def _make_synthetic_pdf(page_count: int) -> bytes:
     """Create a deterministic text-only PDF in memory for page-count cases."""
     if not 1 <= page_count <= 500:
@@ -493,6 +644,8 @@ EXECUTORS: dict[str, Callable[[dict[str, Any], ExecutionContext], dict[str, Any]
     "vision_trigger": execute_vision_trigger,
     "vision_compare": execute_vision_compare,
     "vision_endpoint": execute_vision_endpoint,
+    "vision_raw_endpoint": execute_vision_raw_endpoint,
+    "extract_validate_http": execute_extract_validate_http,
     "render_pdf_pages": execute_render_pdf_pages,
     "vision_page_payload": execute_vision_page_payload,
     "live_case": execute_live_case,
