@@ -15,13 +15,15 @@ This repository is the Day 4 milestone of a portfolio project for UK/EU operatio
 - Deterministic invoice validation:
   - vendor master check
   - line-item subtotal, tax, and total checks
-  - duplicate invoice check
+  - duplicate invoice check with NFKC/invisible-character/full-width normalization
+  - non-negative subtotal, tax and total (negative values block even inside the 0.01 tolerance)
   - purchase-order existence, supplier, currency, and authorized-amount checks
   - invoice/due-date sanity check
+  - bounded text fields and control-character rejection at the schema boundary (HTTP 422)
 - **20 synthetic invoice PDFs** across 3 layouts and 3 currencies
 - **20 ground-truth JSON files** with expected fields and expected exception codes
 - Supplier master, purchase orders, and processed-invoice ledger
-- **49 passing tests** (41 existing validation/API/extraction/evaluation/vision tests + 8 red-team harness tests; tests mock OCR/model calls and never need a real API key)
+- **88 passing tests** (49 baseline + 39 white-team regression cases for duplicate normalization, negative amounts, non-finite JSON, control characters and bounded text; tests mock OCR/model calls and never need a real API key)
 - **20/20 invoice labels match the validation engine**
 
 ## Architecture
@@ -115,7 +117,7 @@ Abridged response (2026-12-31, `deepseek-chat`):
 Notes:
 
 - Only `.pdf` uploads are accepted by this endpoint (`415` otherwise); files over 10 MB are rejected (`413`).
-- An unreadable PDF returns `422`; missing Tesseract returns `503`; model-provider or model-output failures return `502`.
+- An unreadable PDF returns `422`; missing Tesseract returns `503`; model-provider or model-output schema failures return `502`. Model text that is oversized, non-scalar or contains C0/C1 control characters returns `422` with a clear parse message.
 - `.env` is loaded automatically from the project root (`python-dotenv`). The API key is never logged or returned.
 
 ### Batch extraction over the synthetic dataset
@@ -198,15 +200,22 @@ python scripts/redteam_agent.py --seed 20261231 --rounds 4 --output-dir reports/
 python -m pytest -q
 ```
 
-Current run (`20261231`, 4 rounds): **132 cases** (129 local executions and 3
-`needs_live` replay specifications that are not executed), 90 local `safe`,
-39 `suspected_finding`, 0 harness `error`, and 5 open findings (1 high, 2
-medium, 2 low). The harness records findings and evidence only; production code
-was not changed. Read [`reports/redteam/summary.md`](reports/redteam/summary.md)
-for findings, evidence case IDs and design observations, `progress.md` for
-per-round progress, and [`docs/redteam.md`](docs/redteam.md) for the loop,
-oracle/verdict policy, live-replay consent boundary and instructions for adding
-cases. Live LLM/vision attacks are never executed by the default command.
+The archived red-team baseline (`20261231`, 4 rounds, commit `a2558fc`) contains
+**132 cases** (129 local executions and 3 `needs_live` replay specifications
+that were not executed), 90 local `safe`, 39 `suspected_finding`, 0 harness
+`error`, and 5 findings (1 high, 2 medium, 2 low). Those reports are preserved
+unchanged under [`reports/redteam/`](reports/redteam/).
+
+The white-team fixes resolved all five findings. A fresh local rerun
+(`20261231`, 4 rounds) now reports **105 cases**: 102 local `safe`, 0
+`suspected_finding`, 0 `error`, 3 needs-live specs not executed, 0 findings,
+0 network attempts and 0 live calls. The original 39 suspected evidence cases
+also replay 39/39 safe. See
+[`reports/white-team/fix-report.md`](reports/white-team/fix-report.md), the
+fresh run under [`reports/white-team/redteam-rerun/`](reports/white-team/redteam-rerun/)
+and [`docs/redteam.md`](docs/redteam.md) for the loop, oracle/verdict policy,
+live-replay consent boundary and instructions for adding cases. Live
+LLM/vision attacks are never executed by the default command.
 
 ## Repository layout
 

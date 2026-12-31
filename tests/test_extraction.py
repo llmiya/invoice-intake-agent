@@ -161,3 +161,110 @@ def test_extract_endpoint_maps_invalid_pdf(monkeypatch: pytest.MonkeyPatch) -> N
         files={"file": ("broken.pdf", b"%PDF-broken", "application/pdf")},
     )
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("invoice_number", "INV-2026-0101\u0000\nX"),
+        ("vendor_name", "Northbridge Office Supplies Ltd\r\nX"),
+        ("vendor_name", "Northbridge\tOffice Supplies Ltd"),
+    ],
+)
+def test_parse_extraction_rejects_control_characters(field: str, value: str) -> None:
+    with pytest.raises(extraction.ExtractionParseError) as excinfo:
+        extraction.parse_extraction(json.dumps({**MODEL_OUTPUT, field: value}))
+    assert excinfo.value.status_code == 422
+    assert "control characters" in str(excinfo.value)
+
+
+def test_parse_extraction_rejects_control_characters_in_description() -> None:
+    line = {**MODEL_OUTPUT["line_items"][0], "description": "Chair\u0000"}
+    with pytest.raises(extraction.ExtractionParseError) as excinfo:
+        extraction.parse_extraction(json.dumps({**MODEL_OUTPUT, "line_items": [line]}))
+    assert excinfo.value.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("invoice_number", "I" * 129),
+        ("vendor_name", "V" * 257),
+        ("vendor_address", "A" * 513),
+        ("customer_name", "C" * 257),
+        ("po_number", "P" * 129),
+    ],
+)
+def test_parse_extraction_rejects_oversized_text_fields(
+    field: str, value: str
+) -> None:
+    with pytest.raises(extraction.ExtractionParseError) as excinfo:
+        extraction.parse_extraction(json.dumps({**MODEL_OUTPUT, field: value}))
+    assert excinfo.value.status_code == 422
+    assert "maximum length" in str(excinfo.value)
+
+
+def test_parse_extraction_rejects_oversized_line_description() -> None:
+    line = {**MODEL_OUTPUT["line_items"][0], "description": "D" * 20000}
+    with pytest.raises(extraction.ExtractionParseError) as excinfo:
+        extraction.parse_extraction(json.dumps({**MODEL_OUTPUT, "line_items": [line]}))
+    assert excinfo.value.status_code == 422
+
+
+def test_parse_extraction_rejects_non_string_text_fields() -> None:
+    payload = {**MODEL_OUTPUT, "vendor_name": {"unexpected": "object"}}
+    with pytest.raises(extraction.ExtractionParseError) as excinfo:
+        extraction.parse_extraction(json.dumps(payload))
+    assert excinfo.value.status_code == 422
+
+
+def test_extract_endpoint_maps_control_characters_to_422(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(extraction, "ocr_pdf", lambda pdf_bytes: "OCR text")
+    monkeypatch.setattr(
+        extraction,
+        "call_deepseek",
+        lambda ocr_text: json.dumps(
+            {**MODEL_OUTPUT, "invoice_number": "INV-2026-0101\u0000\nX"}
+        ),
+    )
+    response = client.post(
+        "/api/invoices/extract",
+        files={"file": ("INV-2026-0101.pdf", SAMPLE_PDF.read_bytes(), "application/pdf")},
+    )
+    assert response.status_code == 422
+    assert "control characters" in response.json()["detail"]
+
+
+def test_extract_endpoint_rejects_oversized_model_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(extraction, "ocr_pdf", lambda pdf_bytes: "OCR text")
+    monkeypatch.setattr(
+        extraction,
+        "call_deepseek",
+        lambda ocr_text: json.dumps({**MODEL_OUTPUT, "vendor_name": "V" * 20000}),
+    )
+    response = client.post(
+        "/api/invoices/extract",
+        files={"file": ("INV-2026-0101.pdf", SAMPLE_PDF.read_bytes(), "application/pdf")},
+    )
+    assert response.status_code == 422
+    assert "maximum length" in response.json()["detail"]
+
+
+def test_extract_endpoint_maps_nonfinite_model_output_to_502(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw = json.dumps({**MODEL_OUTPUT, "subtotal": "__TOKEN__"}).replace(
+        '"__TOKEN__"', "NaN"
+    )
+    monkeypatch.setattr(extraction, "ocr_pdf", lambda pdf_bytes: "OCR text")
+    monkeypatch.setattr(extraction, "call_deepseek", lambda ocr_text: raw)
+    response = client.post(
+        "/api/invoices/extract",
+        files={"file": ("INV-2026-0101.pdf", SAMPLE_PDF.read_bytes(), "application/pdf")},
+    )
+    assert response.status_code == 502
+    assert "did not match the invoice schema" in response.json()["detail"]

@@ -1187,7 +1187,9 @@ def build_base_cases() -> list[dict[str, Any]]:
                     "content": SAMPLE_PDF,
                     "content_type": "application/pdf",
                     "mock_ocr_text": repeat_text("x", 300),
-                    "mock_model_output": json.dumps(_model(vendor_name=repeat_text("V", 20000))),
+                    # Keep the compact generator spec (expanded by the executor)
+                    # so the 20,000-character payload is not stored in cases.jsonl.
+                    "mock_model_output": _model(vendor_name=repeat_text("V", 20000)),
                 },
                 executor="extract_http",
                 oracle={

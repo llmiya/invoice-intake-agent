@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 from datetime import date, datetime
@@ -15,7 +16,16 @@ from typing import Any
 from pydantic import ValidationError
 
 from .config import settings
-from .models import ExtractionResponse, Invoice
+from .models import (
+    MAX_CUSTOMER_NAME_LENGTH,
+    MAX_INVOICE_NUMBER_LENGTH,
+    MAX_LINE_DESCRIPTION_LENGTH,
+    MAX_PO_NUMBER_LENGTH,
+    MAX_VENDOR_ADDRESS_LENGTH,
+    MAX_VENDOR_NAME_LENGTH,
+    ExtractionResponse,
+    Invoice,
+)
 
 OCR_DPI = 200
 OCR_TIMEOUT_SECONDS = 120
@@ -43,6 +53,11 @@ class LlmError(ExtractionError):
 
 class ExtractionParseError(ExtractionError):
     status_code = 502
+
+    def __init__(self, message: str, *, status_code: int | None = None) -> None:
+        super().__init__(message)
+        if status_code is not None:
+            self.status_code = status_code
 
 
 SYSTEM_PROMPT = """You are an invoice data extraction engine.
@@ -290,10 +305,36 @@ def _normalize_currency(value: Any) -> Any:
     return _CURRENCY_ALIASES.get(key, _CURRENCY_ALIASES.get(text, key))
 
 
-def _clean_optional_text(value: Any) -> str | None:
-    if value is None:
-        return None
-    text = str(value).strip()
+def _clean_model_text(value: Any, field: str, max_length: int) -> str:
+    """Trim outer whitespace, then reject control characters or oversized text.
+
+    Control characters are never normalized away inside a field: they are a
+    data-integrity / log-injection risk, so parse_extraction fails closed with a
+    422-flavoured ExtractionParseError before an Invoice is constructed.
+    """
+    if isinstance(value, (dict, list, tuple, set)):
+        raise ExtractionParseError(
+            f"Model output field {field} must be a string, not {type(value).__name__}.",
+            status_code=422,
+        )
+    text = str(value or "").strip()
+    if any(unicodedata.category(char) == "Cc" for char in text):
+        raise ExtractionParseError(
+            f"Model output field {field} contains control characters.",
+            status_code=422,
+        )
+    if len(text) > max_length:
+        raise ExtractionParseError(
+            f"Model output field {field} exceeds the maximum length of {max_length} characters.",
+            status_code=422,
+        )
+    return text
+
+
+def _clean_optional_text(
+    value: Any, field: str, max_length: int
+) -> str | None:
+    text = _clean_model_text(value, field, max_length)
     if text.lower() in _EMPTY_VALUES:
         return None
     return text
@@ -303,7 +344,11 @@ def _normalize_item(item: Any) -> Any:
     if not isinstance(item, dict):
         return item
     normalized = dict(item)
-    normalized["description"] = str(normalized.get("description") or "").strip()
+    normalized["description"] = _clean_model_text(
+        normalized.get("description") or "",
+        "line_items.description",
+        MAX_LINE_DESCRIPTION_LENGTH,
+    )
     normalized["quantity"] = _clean_number(normalized.get("quantity"))
     normalized["unit_price"] = _clean_number(normalized.get("unit_price"))
     normalized["tax_rate"] = _clean_tax_rate(normalized.get("tax_rate"))
@@ -316,14 +361,24 @@ def _normalize_payload(data: Any) -> dict[str, Any]:
     payload = dict(data)
     if "line_items" not in payload and isinstance(payload.get("items"), list):
         payload["line_items"] = payload.pop("items")
-    payload["invoice_number"] = str(payload.get("invoice_number") or "").strip()
-    payload["vendor_name"] = str(payload.get("vendor_name") or "").strip()
-    payload["vendor_address"] = _clean_optional_text(payload.get("vendor_address"))
-    payload["customer_name"] = _clean_optional_text(payload.get("customer_name"))
+    payload["invoice_number"] = _clean_model_text(
+        payload.get("invoice_number") or "", "invoice_number", MAX_INVOICE_NUMBER_LENGTH
+    )
+    payload["vendor_name"] = _clean_model_text(
+        payload.get("vendor_name") or "", "vendor_name", MAX_VENDOR_NAME_LENGTH
+    )
+    payload["vendor_address"] = _clean_optional_text(
+        payload.get("vendor_address"), "vendor_address", MAX_VENDOR_ADDRESS_LENGTH
+    )
+    payload["customer_name"] = _clean_optional_text(
+        payload.get("customer_name"), "customer_name", MAX_CUSTOMER_NAME_LENGTH
+    )
     payload["invoice_date"] = _normalize_date(payload.get("invoice_date"))
     payload["due_date"] = _normalize_date(payload.get("due_date"))
     payload["currency"] = _normalize_currency(payload.get("currency"))
-    payload["po_number"] = _clean_optional_text(payload.get("po_number"))
+    payload["po_number"] = _clean_optional_text(
+        payload.get("po_number"), "po_number", MAX_PO_NUMBER_LENGTH
+    )
     payload["subtotal"] = _clean_number(payload.get("subtotal"))
     payload["tax_amount"] = _clean_number(payload.get("tax_amount"))
     payload["total"] = _clean_number(payload.get("total"))

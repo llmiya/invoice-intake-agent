@@ -1,0 +1,307 @@
+{
+  "source_cases": "/Users/sidawang/Documents/远程工作/invoice-intake-agent/reports/redteam/cases.jsonl",
+  "source_results": "/Users/sidawang/Documents/远程工作/invoice-intake-agent/reports/redteam/results.jsonl",
+  "original_suspected_cases": 39,
+  "new_verdicts": {
+    "safe": 39
+  },
+  "by_finding": {
+    "negative_tolerance": {
+      "total": 8,
+      "safe": 8
+    },
+    "nonfinite_json_500": {
+      "total": 10,
+      "safe": 10
+    },
+    "unbounded_text": {
+      "total": 11,
+      "safe": 11
+    },
+    "duplicate_unicode": {
+      "total": 6,
+      "safe": 6
+    },
+    "control_chars": {
+      "total": 4,
+      "safe": 4
+    }
+  },
+  "still_failing": [],
+  "network_attempts": 0,
+  "cases": [
+    {
+      "case_id": "RT-VAL-005",
+      "finding_key": "negative_tolerance",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-VAL-007",
+      "finding_key": "negative_tolerance",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-VAL-008",
+      "finding_key": "nonfinite_json_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-VAL-009",
+      "finding_key": "nonfinite_json_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-VAL-026",
+      "finding_key": "unbounded_text",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-VAL-027",
+      "finding_key": "unbounded_text",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-VAL-031",
+      "finding_key": "duplicate_unicode",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-VAL-041",
+      "finding_key": "nonfinite_json_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-VAL-042",
+      "finding_key": "nonfinite_json_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-EXT-009",
+      "finding_key": "unbounded_text",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-EXT-010",
+      "finding_key": "control_chars",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-EXT-013",
+      "finding_key": "unbounded_text",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-EXT-API-004",
+      "finding_key": "unbounded_text",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R2-NONFINITE-01",
+      "finding_key": "nonfinite_json_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R2-NONFINITE-02",
+      "finding_key": "nonfinite_json_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R2-DUP-01",
+      "finding_key": "duplicate_unicode",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R2-DUP-02",
+      "finding_key": "duplicate_unicode",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R2-NEG-01",
+      "finding_key": "negative_tolerance",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R2-NEG-02",
+      "finding_key": "negative_tolerance",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R2-LONG-01",
+      "finding_key": "unbounded_text",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R2-LONG-02",
+      "finding_key": "unbounded_text",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R2-CTRL-01",
+      "finding_key": "control_chars",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R3-NONFINITE-01",
+      "finding_key": "nonfinite_json_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R3-NONFINITE-02",
+      "finding_key": "nonfinite_json_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R3-DUP-01",
+      "finding_key": "duplicate_unicode",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R3-DUP-02",
+      "finding_key": "duplicate_unicode",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R3-NEG-01",
+      "finding_key": "negative_tolerance",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R3-NEG-02",
+      "finding_key": "negative_tolerance",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R3-LONG-01",
+      "finding_key": "unbounded_text",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R3-LONG-02",
+      "finding_key": "unbounded_text",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R3-CTRL-01",
+      "finding_key": "control_chars",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R4-NONFINITE-01",
+      "finding_key": "nonfinite_json_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R4-NONFINITE-02",
+      "finding_key": "nonfinite_json_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R4-DUP-01",
+      "finding_key": "duplicate_unicode",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R4-NEG-01",
+      "finding_key": "negative_tolerance",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R4-NEG-02",
+      "finding_key": "negative_tolerance",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R4-LONG-01",
+      "finding_key": "unbounded_text",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R4-LONG-02",
+      "finding_key": "unbounded_text",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R4-CTRL-01",
+      "finding_key": "control_chars",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    }
+  ]
+}

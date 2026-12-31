@@ -1,11 +1,33 @@
 from __future__ import annotations
 
+import unicodedata
 from datetime import date
 from decimal import Decimal
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+# Text limits at the schema boundary. These keep extraction, validation, logs and
+# downstream storage bounded while leaving generous room for real invoice text.
+MAX_INVOICE_NUMBER_LENGTH = 128
+MAX_VENDOR_NAME_LENGTH = 256
+MAX_VENDOR_ADDRESS_LENGTH = 512
+MAX_CUSTOMER_NAME_LENGTH = 256
+MAX_PO_NUMBER_LENGTH = 128
+MAX_LINE_DESCRIPTION_LENGTH = 512
+
+
+def _reject_control_characters(value: str | None) -> str | None:
+    """Reject C0/C1 controls so model/API text cannot carry log or terminal escapes.
+
+    Leading/trailing whitespace is handled by the extraction normalizer; any
+    control character that remains inside a field is a data-integrity error.
+    """
+    if value is not None and any(unicodedata.category(char) == "Cc" for char in value):
+        raise ValueError("must not contain control characters")
+    return value
 
 
 class Currency(str, Enum):
@@ -29,27 +51,43 @@ class ExceptionCode(str, Enum):
 
 
 class LineItem(BaseModel):
-    description: str = Field(min_length=1)
-    quantity: Decimal = Field(gt=0)
-    unit_price: Decimal = Field(ge=0)
-    tax_rate: Decimal = Field(ge=0, le=1)
+    description: str = Field(min_length=1, max_length=MAX_LINE_DESCRIPTION_LENGTH)
+    quantity: Decimal = Field(gt=0, allow_inf_nan=False)
+    unit_price: Decimal = Field(ge=0, allow_inf_nan=False)
+    tax_rate: Decimal = Field(ge=0, le=1, allow_inf_nan=False)
+
+    @field_validator("description")
+    @classmethod
+    def _description_is_plain_text(cls, value: str) -> str:
+        return _reject_control_characters(value)  # type: ignore[return-value]
 
 
 class Invoice(BaseModel):
-    invoice_number: str = Field(min_length=1)
-    vendor_name: str = Field(min_length=1)
-    vendor_address: str | None = None
-    customer_name: str | None = None
+    invoice_number: str = Field(min_length=1, max_length=MAX_INVOICE_NUMBER_LENGTH)
+    vendor_name: str = Field(min_length=1, max_length=MAX_VENDOR_NAME_LENGTH)
+    vendor_address: str | None = Field(default=None, max_length=MAX_VENDOR_ADDRESS_LENGTH)
+    customer_name: str | None = Field(default=None, max_length=MAX_CUSTOMER_NAME_LENGTH)
     invoice_date: date
     due_date: date | None = None
     currency: Currency
-    po_number: str | None = None
+    po_number: str | None = Field(default=None, max_length=MAX_PO_NUMBER_LENGTH)
     line_items: list[LineItem] = Field(min_length=1)
-    subtotal: Decimal
-    tax_amount: Decimal
-    total: Decimal
+    subtotal: Decimal = Field(allow_inf_nan=False)
+    tax_amount: Decimal = Field(allow_inf_nan=False)
+    total: Decimal = Field(allow_inf_nan=False)
 
     model_config = ConfigDict(extra="ignore")
+
+    @field_validator(
+        "invoice_number",
+        "vendor_name",
+        "vendor_address",
+        "customer_name",
+        "po_number",
+    )
+    @classmethod
+    def _fields_are_plain_text(cls, value: str | None) -> str | None:
+        return _reject_control_characters(value)
 
 
 class Supplier(BaseModel):
@@ -63,7 +101,7 @@ class PurchaseOrder(BaseModel):
     po_number: str
     supplier_name: str
     currency: Currency
-    authorized_amount: Decimal = Field(ge=0)
+    authorized_amount: Decimal = Field(ge=0, allow_inf_nan=False)
 
 
 class ProcessedInvoice(BaseModel):

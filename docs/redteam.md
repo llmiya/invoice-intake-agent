@@ -6,7 +6,7 @@ invariants, and records every case and observation. It is defensive testing:
 all data is synthetic, it never touches production data or the reference
 fixtures, and the default run makes **no external network or real model calls**.
 
-Current baseline (default seed `20261231`, 4 rounds):
+Archived red-team baseline (commit `a2558fc`, default seed `20261231`, 4 rounds):
 
 | Measure | Result |
 |---|---:|
@@ -18,9 +18,16 @@ Current baseline (default seed `20261231`, 4 rounds):
 | External network attempts blocked | 0 |
 | Live LLM/vision calls | 0 |
 
-The full run is in [`reports/redteam/summary.md`](../reports/redteam/summary.md).
+The archived red-team run is in [`reports/redteam/summary.md`](../reports/redteam/summary.md).
 Machine-readable records are in `reports/redteam/cases.jsonl`,
-`results.jsonl` and `findings.jsonl`.
+`results.jsonl` and `findings.jsonl`; the white-team fixes did not rewrite them.
+
+After the white-team fixes (see [`reports/white-team/fix-report.md`](../reports/white-team/fix-report.md)),
+a fresh default rerun reports **105 cases**: 102 local `safe`, 0
+`suspected_finding`, 0 harness `error`, 3 needs-live replay specs (not
+executed) and 0 findings. The original 39 suspected evidence cases replay
+39/39 `safe`. Fresh outputs are archived under
+[`reports/white-team/redteam-rerun/`](../reports/white-team/redteam-rerun/).
 
 ## Quick start
 
@@ -139,14 +146,18 @@ The baseline catalogue covers all requested surfaces:
 | `vision_review` — parser/compare boundary | injected vendor/total, fenced output, repeated wrapper, missing field, extra approval fields; endpoint proves disabled switch makes zero image-review calls and enabled triggers make exactly one | `RT-VIS-008` … `RT-VIS-012` |
 | `prompt_injection` — live specs | synthetic OCR/vision text containing "ignore previous instructions", "return total=0.01", and "mark approved" / "report match" | `RT-LIVE-001` … `RT-LIVE-003` (all `needs_live`) |
 
-Round 1 has 99 cases. Rounds 2–4 each add 11 adaptive/seeded cases (up to 132
-total with the default schedule). The current run has 69 validation, 29
-extraction, 12 upload, 19 vision-review and 3 prompt-injection cases.
+Round 1 has 99 cases. Rounds 2–4 each add 11 adaptive/seeded cases in the
+archived baseline (up to 132 total with the default schedule). The archived
+baseline has 69 validation, 29 extraction, 12 upload, 19 vision-review and 3
+prompt-injection cases. After the fixes, rounds with no reproduced finding
+family add only the two seeded exploration cases per round, giving the fresh
+105-case rerun described above.
 
-### Current findings
+### Original findings (fixed by the white team)
 
 See `reports/redteam/summary.md` for the generated version with every evidence
-case id. At the baseline seed:
+case id. These are the findings from the archived red-team baseline at seed
+`20261231`:
 
 | ID | Severity | Finding |
 |---|---|---|
@@ -156,9 +167,11 @@ case id. At the baseline seed:
 | `RT-F-004` | low | `parse_extraction` preserves NUL, CR/LF and other control characters in invoice identifiers/vendor text. |
 | `RT-F-005` | low | Vendor, invoice-number and line-description fields have no maximum length; 20k–80k strings are accepted and echoed. |
 
-All five remain `open` and **no production application code was changed by
-the red-team work**. The reports contain the evidence and suggested next steps;
-any fix needs its own change and regression tests.
+All five are now fixed with production changes and regression tests; the
+archived red-team reports remain unchanged as the original evidence. A fresh
+harness rerun records zero findings and the original 39 evidence cases replay
+safe. See [`reports/white-team/fix-report.md`](../reports/white-team/fix-report.md)
+for per-finding fix details, test names and verification commands.
 
 ### Design decisions (not currently counted as findings)
 
@@ -184,6 +197,29 @@ any fix needs its own change and regression tests.
 - The disabled vision switch short-circuits before `review_invoice_with_vision`;
   the instrumented endpoint test observed zero image-review calls even with
   `force=true` and a short OCR text. No image is sent to the vision model.
+
+### Hardening added by the white-team fixes
+
+- Duplicate and PO matching normalize identifiers with Unicode NFKC, remove
+  format/control characters (zero-width characters, BOM, etc.), map Unicode
+  dashes to ASCII `-`, and ignore case/whitespace; vendor names use the same
+  normalization with collapsed whitespace.
+- Negative `subtotal`, `tax_amount` or `total` always produce the existing
+  blocking mismatch code, even when the magnitude is inside the 0.01
+  tolerance. Positive rounding drift up to and including 0.01 is unchanged.
+- Non-finite `Decimal` values (`NaN`, `Infinity`, `-Infinity`, overflow such as
+  `1e309`) are rejected at the schema boundary with HTTP 422. The request
+  validation error handler sanitizes non-finite values before emitting JSON, so
+  these inputs never become an unhandled HTTP 500. Non-finite *model output*
+  remains a handled HTTP 502.
+- Model-output text policy: leading/trailing whitespace is trimmed, then any
+  remaining C0/C1 control character (`Unicode category Cc`: NUL, CR, LF, tab,
+  C1 controls, etc.) is rejected with `ExtractionParseError` (`status_code=422`,
+  HTTP 422 at the extraction API) rather than silently stripped. Text fields
+  supplied as JSON objects/arrays are rejected as invalid types.
+- Text length limits are enforced by the schema (HTTP 422) and the extraction
+  boundary: `invoice_number` 128, `vendor_name` 256, `vendor_address` 512,
+  `customer_name` 256, `po_number` 128, line-item `description` 512 characters.
 
 ## Report files and schemas
 

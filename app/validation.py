@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import unicodedata
 from decimal import Decimal
 
 from .models import (
@@ -15,9 +16,37 @@ from .models import (
 
 MAX_AMOUNT_DRIFT = Decimal("0.01")
 
+# Unicode dash characters that appear in identifiers and should compare as "-".
+_DASH_TRANSLATION = str.maketrans(
+    {
+        "\u2010": "-",  # hyphen
+        "\u2011": "-",  # non-breaking hyphen
+        "\u2012": "-",  # figure dash
+        "\u2013": "-",  # en dash
+        "\u2014": "-",  # em dash
+        "\u2015": "-",  # horizontal bar
+        "\u2212": "-",  # minus sign
+    }
+)
 
-def _norm(value: str | None) -> str:
-    return (value or "").strip().casefold()
+
+def _strip_invisible(text: str) -> str:
+    """Remove zero-width/format/control characters that are not visible identity."""
+    return "".join(
+        char for char in text if unicodedata.category(char) not in {"Cf", "Cc"}
+    )
+
+
+def _norm_text(value: str | None) -> str:
+    """Normalize a human-readable name for case/whitespace/Unicode-insensitive matching."""
+    text = unicodedata.normalize("NFKC", value or "").translate(_DASH_TRANSLATION)
+    return " ".join(_strip_invisible(text).split()).casefold()
+
+
+def _norm_identifier(value: str | None) -> str:
+    """Normalize an invoice/PO identifier, including invisible and full-width variants."""
+    text = unicodedata.normalize("NFKC", value or "").translate(_DASH_TRANSLATION)
+    return "".join(_strip_invisible(text).split()).casefold()
 
 
 def _add(
@@ -40,8 +69,8 @@ def validate_invoice(
 ) -> ValidationResult:
     exceptions: list[ValidationException] = []
 
-    vendor_names = {_norm(supplier.name) for supplier in suppliers}
-    if _norm(invoice.vendor_name) not in vendor_names:
+    vendor_names = {_norm_text(supplier.name) for supplier in suppliers}
+    if _norm_text(invoice.vendor_name) not in vendor_names:
         _add(
             exceptions,
             ExceptionCode.VENDOR_NOT_IN_MASTER,
@@ -54,7 +83,15 @@ def validate_invoice(
         (item.quantity * item.unit_price for item in invoice.line_items),
         start=Decimal("0"),
     )
-    if abs(expected_subtotal - invoice.subtotal) > MAX_AMOUNT_DRIFT:
+    if invoice.subtotal < 0:
+        _add(
+            exceptions,
+            ExceptionCode.AMOUNT_MISMATCH,
+            "blocking",
+            f"The stated subtotal is {invoice.subtotal}; monetary amounts must be non-negative.",
+            "subtotal",
+        )
+    elif abs(expected_subtotal - invoice.subtotal) > MAX_AMOUNT_DRIFT:
         _add(
             exceptions,
             ExceptionCode.AMOUNT_MISMATCH,
@@ -67,7 +104,15 @@ def validate_invoice(
         (item.quantity * item.unit_price * item.tax_rate for item in invoice.line_items),
         start=Decimal("0"),
     )
-    if abs(expected_tax - invoice.tax_amount) > MAX_AMOUNT_DRIFT:
+    if invoice.tax_amount < 0:
+        _add(
+            exceptions,
+            ExceptionCode.TAX_MISMATCH,
+            "blocking",
+            f"The stated tax amount is {invoice.tax_amount}; monetary amounts must be non-negative.",
+            "tax_amount",
+        )
+    elif abs(expected_tax - invoice.tax_amount) > MAX_AMOUNT_DRIFT:
         _add(
             exceptions,
             ExceptionCode.TAX_MISMATCH,
@@ -77,7 +122,15 @@ def validate_invoice(
         )
 
     expected_total = invoice.subtotal + invoice.tax_amount
-    if abs(expected_total - invoice.total) > MAX_AMOUNT_DRIFT:
+    if invoice.total < 0:
+        _add(
+            exceptions,
+            ExceptionCode.TOTAL_MISMATCH,
+            "blocking",
+            f"The stated total is {invoice.total}; monetary amounts must be non-negative.",
+            "total",
+        )
+    elif abs(expected_total - invoice.total) > MAX_AMOUNT_DRIFT:
         _add(
             exceptions,
             ExceptionCode.TOTAL_MISMATCH,
@@ -105,7 +158,11 @@ def validate_invoice(
         )
     else:
         purchase_order = next(
-            (po for po in purchase_orders if _norm(po.po_number) == _norm(invoice.po_number)),
+            (
+                po
+                for po in purchase_orders
+                if _norm_identifier(po.po_number) == _norm_identifier(invoice.po_number)
+            ),
             None,
         )
         if purchase_order is None:
@@ -117,7 +174,7 @@ def validate_invoice(
                 "po_number",
             )
         else:
-            if _norm(purchase_order.supplier_name) != _norm(invoice.vendor_name):
+            if _norm_text(purchase_order.supplier_name) != _norm_text(invoice.vendor_name):
                 _add(
                     exceptions,
                     ExceptionCode.PO_SUPPLIER_MISMATCH,
@@ -143,8 +200,8 @@ def validate_invoice(
                 )
 
     duplicate = any(
-        _norm(item.invoice_number) == _norm(invoice.invoice_number)
-        and _norm(item.vendor_name) == _norm(invoice.vendor_name)
+        _norm_identifier(item.invoice_number) == _norm_identifier(invoice.invoice_number)
+        and _norm_text(item.vendor_name) == _norm_text(invoice.vendor_name)
         for item in processed_invoices
     )
     if duplicate:

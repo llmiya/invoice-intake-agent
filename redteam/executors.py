@@ -185,7 +185,10 @@ def execute_extract_http(case: dict[str, Any], ctx: ExecutionContext) -> dict[st
         state["llm_calls"] += 1
         if not has_mock_model:
             raise AssertionError("Unexpected live LLM call in the local red-team harness.")
-        return str(materialize(request_input["mock_model_output"]))
+        mock_output = materialize(request_input["mock_model_output"])
+        if isinstance(mock_output, str):
+            return mock_output
+        return json.dumps(mock_output)
 
     # Blank the key and pin model metadata so local .env overrides cannot leak
     # into reports or turn a mocked case into a real provider call.
