@@ -20,6 +20,7 @@ from .models import (
     MAX_CUSTOMER_NAME_LENGTH,
     MAX_INVOICE_NUMBER_LENGTH,
     MAX_LINE_DESCRIPTION_LENGTH,
+    MAX_LINE_ITEMS,
     MAX_PO_NUMBER_LENGTH,
     MAX_VENDOR_ADDRESS_LENGTH,
     MAX_VENDOR_NAME_LENGTH,
@@ -108,16 +109,43 @@ def render_pdf_pages(pdf_bytes: bytes, dpi: int = OCR_DPI) -> list[bytes]:
 
     if not pdf_bytes:
         raise InvalidPdfError("The PDF file is empty.")
+    if b"%PDF-" not in pdf_bytes[:1024]:
+        raise InvalidPdfError("The uploaded file is not a valid PDF.")
     try:
         document = pymupdf.open(stream=pdf_bytes, filetype="pdf")
     except Exception as exc:
         raise InvalidPdfError("Could not read the PDF file.") from exc
     try:
+        if getattr(document, "needs_pass", False):
+            raise InvalidPdfError("The PDF is encrypted; a password is required.")
         if document.page_count == 0:
             raise InvalidPdfError("The PDF has no pages.")
+        if document.page_count > settings.max_pdf_pages:
+            raise InvalidPdfError(
+                f"The PDF has too many pages ({document.page_count}); "
+                f"the maximum is {settings.max_pdf_pages}."
+            )
+        total_pixels = 0
+        for page in document:
+            rect = page.rect
+            total_pixels += max(1, round(rect.width * dpi / 72)) * max(
+                1, round(rect.height * dpi / 72)
+            )
+            if total_pixels > settings.max_pdf_render_pixels:
+                raise InvalidPdfError(
+                    "The PDF requires too many rendered pixels; "
+                    f"the limit is {settings.max_pdf_render_pixels}."
+                )
         return [page.get_pixmap(dpi=dpi).tobytes("png") for page in document]
+    except InvalidPdfError:
+        raise
+    except Exception as exc:
+        raise InvalidPdfError("Could not read the PDF file.") from exc
     finally:
-        document.close()
+        try:
+            document.close()
+        except Exception:
+            pass
 
 
 def ocr_pdf(pdf_bytes: bytes, dpi: int = OCR_DPI) -> str:
@@ -318,9 +346,11 @@ def _clean_model_text(value: Any, field: str, max_length: int) -> str:
             status_code=422,
         )
     text = str(value or "").strip()
-    if any(unicodedata.category(char) == "Cc" for char in text):
+    if any(
+        unicodedata.category(char) in {"Cc", "Zl", "Zp"} for char in text
+    ):
         raise ExtractionParseError(
-            f"Model output field {field} contains control characters.",
+            f"Model output field {field} contains control characters or line separators.",
             status_code=422,
         )
     if len(text) > max_length:
@@ -384,8 +414,41 @@ def _normalize_payload(data: Any) -> dict[str, Any]:
     payload["total"] = _clean_number(payload.get("total"))
     items = payload.get("line_items")
     if isinstance(items, list):
+        if len(items) > MAX_LINE_ITEMS:
+            raise ExtractionParseError(
+                f"Model output field line_items exceeds the maximum count of {MAX_LINE_ITEMS}.",
+                status_code=422,
+            )
         payload["line_items"] = [_normalize_item(item) for item in items]
     return payload
+
+
+_CURRENCY_CODE_RE = re.compile(r"\b(GBP|EUR|USD)\b", re.IGNORECASE)
+_CURRENCY_SYMBOL_TO_CODE = {"£": "GBP", "€": "EUR", "$": "USD"}
+
+
+def _currency_symbol_conflict(ocr_text: str, currency: str) -> bool:
+    """Detect a printed currency code/symbol disagreement in the OCR text.
+
+    This is intentionally conservative: a conflict is reported only when at
+    least one currency code or symbol is visible and the extracted currency is
+    not among them. The resulting boolean is carried on the Invoice so the
+    deterministic validator can route the invoice to human review.
+    """
+    codes = {
+        match.group(1).upper()
+        for match in _CURRENCY_CODE_RE.finditer(ocr_text)
+    }
+    symbols = {
+        code
+        for symbol, code in _CURRENCY_SYMBOL_TO_CODE.items()
+        if symbol in ocr_text
+    }
+    if codes and currency not in codes:
+        return True
+    if symbols and currency not in symbols:
+        return True
+    return False
 
 
 def parse_extraction(raw: str) -> Invoice:
@@ -426,6 +489,8 @@ def extract_invoice_with_text(
     ocr_text = ocr_pdf(pdf_bytes)
     raw = call_deepseek(ocr_text)
     invoice = parse_extraction(raw)
+    if _currency_symbol_conflict(ocr_text, invoice.currency.value):
+        invoice = invoice.model_copy(update={"currency_symbol_conflict": True})
     response = ExtractionResponse(
         **invoice.model_dump(),
         filename=filename,

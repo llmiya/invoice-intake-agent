@@ -32,6 +32,10 @@ class Settings:
     vision_model: str = os.getenv("VISION_MODEL", "deepseek-flash")
     vision_review_enabled: bool = _env_flag("VISION_REVIEW_ENABLED", False)
     vision_min_ocr_chars: int = int(os.getenv("VISION_MIN_OCR_CHARS", "200"))
+    max_pdf_pages: int = int(os.getenv("PDF_MAX_PAGES", "50"))
+    max_pdf_render_pixels: int = int(
+        os.getenv("PDF_MAX_RENDER_PIXELS", "100000000")
+    )
     database_url: str = os.getenv("DATABASE_URL", f"sqlite:///{DATA_DIR / 'app.db'}")
 
 

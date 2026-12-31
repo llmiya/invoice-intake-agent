@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from pydantic import ValidationError
 
 from app.models import Invoice, ProcessedInvoice, PurchaseOrder, Supplier
 from app.validation import validate_invoice
@@ -212,3 +213,139 @@ def test_positive_rounding_drift_within_tolerance_is_still_allowed() -> None:
     )
     assert result.passed is True
     assert result.exceptions == []
+
+
+@pytest.mark.parametrize(
+    "invoice_number",
+    [
+        "INV-2026-0001\ufe0f",
+        "INV-2026-0001\ufe0e",
+        "INV-2026-0001\U000e0100",
+        "INV-2026-0001\u034f",
+        "INV-2026-\u034f0001",
+        "INV-2026-0001\u20e3",
+        "INV-\u0662\u0660\u0662\u0666-\u0660\u0660\u0660\u0661",
+        "INV-\u06f2\u06f0\u06f2\u06f6-\u06f0\u06f0\u06f0\u06f1",
+        "\u0406NV-2026-0001",
+    ],
+)
+def test_duplicate_invoice_blocks_combining_marks_and_confusables(
+    invoice_number: str,
+) -> None:
+    processed = [
+        ProcessedInvoice(
+            invoice_number="INV-2026-0001",
+            vendor_name="Northbridge Office Supplies Ltd",
+            invoice_date=date(2026, 11, 1),
+            total=Decimal("100.00"),
+            status="approved",
+        )
+    ]
+    result = validate_invoice(
+        make_invoice(invoice_number=invoice_number),
+        SUPPLIERS,
+        PURCHASE_ORDERS,
+        processed,
+    )
+    assert result.passed is False
+    assert any(item.code.value == "DUPLICATE_INVOICE" for item in result.exceptions)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {
+            "line_items": [
+                {
+                    "description": "Overflowing line",
+                    "quantity": Decimal("1e999999"),
+                    "unit_price": Decimal("1e999999"),
+                    "tax_rate": Decimal("0"),
+                }
+            ],
+            "subtotal": Decimal("0"),
+            "tax_amount": Decimal("0"),
+            "total": Decimal("0"),
+        },
+        {
+            "subtotal": Decimal("9e999999"),
+            "tax_amount": Decimal("9e999999"),
+            "total": Decimal("0"),
+        },
+    ],
+)
+def test_extreme_finite_decimals_block_without_crashing(
+    overrides: dict,
+) -> None:
+    result = validate_invoice(
+        make_invoice(**overrides), SUPPLIERS, PURCHASE_ORDERS, PROCESSED
+    )
+    assert result.passed is False
+    assert result.blocking_count >= 1
+
+
+def test_negative_discount_line_is_allowed_when_labelled() -> None:
+    invoice = make_invoice(
+        line_items=[
+            {
+                "description": "Ergonomic office chair",
+                "quantity": Decimal("2"),
+                "unit_price": Decimal("200.00"),
+                "tax_rate": Decimal("0.20"),
+            },
+            {
+                "description": "Loyalty discount",
+                "quantity": Decimal("1"),
+                "unit_price": Decimal("-50.00"),
+                "tax_rate": Decimal("0.20"),
+            },
+        ],
+        subtotal=Decimal("350.00"),
+        tax_amount=Decimal("70.00"),
+        total=Decimal("420.00"),
+    )
+    result = validate_invoice(invoice, SUPPLIERS, PURCHASE_ORDERS, PROCESSED)
+    assert result.passed is True
+    assert result.exceptions == []
+
+
+def test_negative_unit_price_without_discount_label_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        make_invoice(
+            line_items=[
+                {
+                    "description": "Consulting",
+                    "quantity": Decimal("1"),
+                    "unit_price": Decimal("-100"),
+                    "tax_rate": Decimal("0.20"),
+                }
+            ]
+        )
+
+
+def test_currency_symbol_conflict_flags_review() -> None:
+    result = validate_invoice(
+        make_invoice(currency_symbol_conflict=True),
+        SUPPLIERS,
+        PURCHASE_ORDERS,
+        PROCESSED,
+    )
+    assert result.passed is False
+    assert any(
+        item.code.value == "CURRENCY_SYMBOL_CONFLICT" for item in result.exceptions
+    )
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029"])
+def test_unicode_line_separators_are_rejected_in_text(separator: str) -> None:
+    with pytest.raises(ValidationError):
+        make_invoice(
+            line_items=[
+                {
+                    "description": f"line1{separator}line2",
+                    "quantity": Decimal("1"),
+                    "unit_price": Decimal("100"),
+                    "tax_rate": Decimal("0.20"),
+                }
+            ]
+        )

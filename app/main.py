@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import unicodedata
 import uuid
 from decimal import Decimal
 from pathlib import Path
@@ -20,6 +21,7 @@ from .extraction import (
     extract_invoice_with_text,
 )
 from .models import (
+    MAX_FILENAME_LENGTH,
     ExtractionResponse,
     Invoice,
     UploadResponse,
@@ -39,6 +41,25 @@ app = FastAPI(
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 ALLOWED_SUFFIXES = {".pdf", ".png", ".jpg", ".jpeg"}
+
+
+def _safe_filename(raw: str | None, default: str) -> str:
+    filename = Path(raw or default).name
+    if not filename or filename in {".", ".."}:
+        filename = default
+    if len(filename) > MAX_FILENAME_LENGTH:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Filename is longer than the {MAX_FILENAME_LENGTH}-character limit."
+            ),
+        )
+    if any(unicodedata.category(char) in {"Cc", "Zl", "Zp"} for char in filename):
+        raise HTTPException(
+            status_code=422,
+            detail="Filename contains control characters or line separators.",
+        )
+    return filename
 
 
 def _json_safe(value: Any) -> Any:
@@ -97,7 +118,7 @@ def validate(invoice: Invoice) -> ValidationResult:
 
 @app.post("/api/invoices/upload", response_model=UploadResponse)
 async def upload_invoice(file: UploadFile = File(...)) -> UploadResponse:
-    filename = Path(file.filename or "invoice").name
+    filename = _safe_filename(file.filename, "invoice")
     suffix = Path(filename).suffix.lower()
     if suffix not in ALLOWED_SUFFIXES:
         raise HTTPException(status_code=415, detail="Only PDF, PNG, and JPEG files are supported.")
@@ -122,7 +143,7 @@ async def upload_invoice(file: UploadFile = File(...)) -> UploadResponse:
 
 @app.post("/api/invoices/extract", response_model=ExtractionResponse)
 async def extract_invoice(file: UploadFile = File(...)) -> ExtractionResponse:
-    filename = Path(file.filename or "invoice.pdf").name
+    filename = _safe_filename(file.filename, "invoice.pdf")
     suffix = Path(filename).suffix.lower()
     if suffix != ".pdf":
         raise HTTPException(status_code=415, detail="Only PDF files are supported for extraction.")
@@ -150,7 +171,7 @@ async def vision_review_invoice(
     `force=true` requests the vision check explicitly, but the global
     VISION_REVIEW_ENABLED switch still has to be on (privacy/cost guard).
     """
-    filename = Path(file.filename or "invoice.pdf").name
+    filename = _safe_filename(file.filename, "invoice.pdf")
     suffix = Path(filename).suffix.lower()
     if suffix != ".pdf":
         raise HTTPException(status_code=415, detail="Only PDF files are supported for extraction.")

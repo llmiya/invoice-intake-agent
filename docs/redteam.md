@@ -29,7 +29,7 @@ executed) and 0 findings. The original 39 suspected evidence cases replay
 39/39 `safe`. Fresh outputs are archived under
 [`reports/white-team/redteam-rerun/`](../reports/white-team/redteam-rerun/).
 
-### Post-fix 8-round run (current)
+### Archived 8-round pre-fix run (white-team round 2 fixed all six findings)
 
 After the white-team fixes landed at `dede6d5`, the expanded catalogue was run
 for the full eight-round budget with seed `20261231` (reports in
@@ -41,7 +41,7 @@ for the full eight-round budget with seed `20261231` (reports in
 | Local executions | 205 |
 | Needs-live replay specs (not executed) | 3 |
 | Local verdicts | 111 safe, 94 suspected_finding, 0 error |
-| Open findings in this run (not auto-fixed) | 6 (1 high, 2 medium, 3 low) |
+| Findings in this archived run | 6 (1 high, 2 medium, 3 low) |
 | External network attempts blocked | 0 |
 | Live LLM/vision calls | 0 |
 
@@ -53,15 +53,24 @@ Fix confirmation for the original five findings:
 - The archived baseline families (`duplicate_unicode`, `negative_tolerance`,
   `nonfinite_json_500`, `unbounded_text`, `control_chars`) produce **zero**
   suspected results in the new 8-round run.
-- The six new findings are separate residual gaps outside those fixes (see
-  "Post-fix findings" below); they are recorded, not repaired.
+- The six new findings were separate residual gaps outside the round-1 fixes
+  (see "Archived 8-round findings" below). White-team round 2 fixed all six
+  and re-ran the 8-round local harness: **131 cases, 128 local safe, 0
+  suspected_finding, 0 error, 3 needs-live specs not executed, 0 findings**.
+  The original 94 suspected evidence cases replay **94/94 safe**. See
+  [`reports/white-team/round2-fix-report.md`](../reports/white-team/round2-fix-report.md),
+  [`reports/white-team/redteam-8rounds-rerun/`](../reports/white-team/redteam-8rounds-rerun/)
+  and [`reports/white-team/original-8round-evidence-replay.json`](../reports/white-team/original-8round-evidence-replay.json).
 
 ## Quick start
 
 Run from the repository root:
 
 ```bash
-# Reproduce the post-fix 8-round run without overwriting archived evidence
+# Reproduce the current post-fix 8-round run without overwriting archived evidence
+python scripts/redteam_agent.py --seed 20261231 --rounds 8 --output-dir reports/white-team/redteam-8rounds-rerun
+
+# Archived 8-round pre-fix run (only rerun if you intend to replace it)
 python scripts/redteam_agent.py --seed 20261231 --rounds 8 --output-dir reports/redteam-8rounds
 
 # The archived 4-round baseline can be replayed separately if needed
@@ -206,7 +215,7 @@ harness rerun records zero findings and the original 39 evidence cases replay
 safe. See [`reports/white-team/fix-report.md`](../reports/white-team/fix-report.md)
 for per-finding fix details, test names and verification commands.
 
-### Post-fix findings (open; not auto-fixed)
+### Archived 8-round findings (fixed by white-team round 2)
 
 These are the findings from the 8-round post-fix run in
 [`reports/redteam-8rounds/summary.md`](../reports/redteam-8rounds/summary.md).
@@ -222,8 +231,11 @@ Finding IDs are local to that run; the archived baseline reuses
 | `RT-F-005` | low | 17 | `line_items` has no maximum count. Validation, `parse_extraction` and the mocked extraction endpoint accept 5,000+ line items (up to 13,000 in adaptive rounds), creating avoidable parsing/arithmetic/response work. |
 | `RT-F-006` | low | 18 | Unicode line/paragraph separators U+2028 (Zl) and U+2029 (Zp) are accepted in line descriptions, customer names and vendor addresses, bypassing the Cc-only text policy and retaining line-splitting characters in downstream text. |
 
-All six are `open` and production code was not changed for them. The reports
-contain per-round evidence, actual responses and suggested next steps.
+All six are fixed with production changes and regression tests; the archived
+reports remain unchanged as the original evidence. A fresh 8-round rerun
+records zero findings and the original 94 evidence cases replay safe. See
+[`reports/white-team/round2-fix-report.md`](../reports/white-team/round2-fix-report.md)
+for per-finding fix details, test names and verification commands.
 
 ### Design decisions (not currently counted as findings)
 
@@ -273,10 +285,28 @@ contain per-round evidence, actual responses and suggested next steps.
   boundary: `invoice_number` 128, `vendor_name` 256, `vendor_address` 512,
   `customer_name` 256, `po_number` 128, line-item `description` 512 characters.
 
-These fixes closed the original five findings, but did not cover Mn/Me combining
-marks, finite Decimal overflow, unbounded PDF pages/line-item lists/filename
-metadata or Unicode line/paragraph separators; the open post-fix findings above
-record those residual gaps.
+These fixes closed the original five findings. White-team round 2 then added:
+
+- Identifier normalization that also removes combining marks (Mn/Me/Mc), folds
+  all Unicode decimal digit scripts to ASCII and translates common
+  Cyrillic/Greek homoglyphs.
+- Configurable PDF page/pixel budgets (`PDF_MAX_PAGES` default 50,
+  `PDF_MAX_RENDER_PIXELS` default 100,000,000), a `%PDF-` magic-header check,
+  encrypted-document rejection and a vision image-count guard; over-limit or
+  invalid PDFs fail with handled HTTP 422 before OCR/model work.
+- `DecimalException`/`ArithmeticError` handling in validation arithmetic and
+  comparisons, converting finite extreme-decimal overflow into blocking
+  mismatch exceptions instead of HTTP 500.
+- Bounded upload/extract filenames (255 characters; reject Cc/Zl/Zp) and a
+  maximum of 200 line items, enforced at schema and extraction boundaries.
+- Plain-text rejection extended to Unicode line/paragraph separators
+  (categories Zl/Zp, including U+2028/U+2029).
+- Currency symbol/code conflict detection from OCR text, carried as a
+  `currency_symbol_conflict` flag and turned into a blocking
+  `CURRENCY_SYMBOL_CONFLICT` exception by validation.
+- Negative `unit_price` allowed only on explicitly labelled
+  discount/credit/rebate/refund/adjustment rows; negative non-discount prices
+  remain a 422 schema rejection, and subtotal/tax/total stay non-negative.
 
 ## Report files and schemas
 
@@ -353,9 +383,10 @@ both a handled 200 blocking result and a 4xx rejection are acceptable.
 live resources. The red-team tests run a one-round local agent into `tmp_path`
 twice to assert byte reproducibility, check that live cases remain unexecuted
 with zero network calls, and verify report consistency. The current full suite
-is **89 passed** (41 original + 39 white-team regression + 9 red-team harness
-tests). All dependencies are already in `requirements-dev.txt`; no workflow
-change is needed.
+is **137 passed** (local tests including round-1/round-2 white-team
+regressions, red-team harness tests and test-team offline tests). All
+dependencies are already in `requirements-dev.txt`; no workflow change is
+needed.
 
 Committed reports contain only synthetic invoice data and no absolute local
 paths, random UUIDs or secrets. `.env` stays git-ignored; the harness never

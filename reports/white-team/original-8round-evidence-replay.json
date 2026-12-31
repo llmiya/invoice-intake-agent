@@ -1,0 +1,696 @@
+{
+  "source_cases": "reports/redteam-8rounds/cases.jsonl",
+  "source_results": "reports/redteam-8rounds/results.jsonl",
+  "original_suspected_cases": 94,
+  "new_verdicts": {
+    "safe": 94
+  },
+  "by_finding": {
+    "duplicate_combining_marks": {
+      "total": 18,
+      "safe": 18
+    },
+    "decimal_overflow_500": {
+      "total": 16,
+      "safe": 16
+    },
+    "unbounded_line_items": {
+      "total": 17,
+      "safe": 17
+    },
+    "unicode_line_separators": {
+      "total": 18,
+      "safe": 18
+    },
+    "unbounded_filename": {
+      "total": 16,
+      "safe": 16
+    },
+    "unbounded_pdf_pages": {
+      "total": 9,
+      "safe": 9
+    }
+  },
+  "still_failing": [],
+  "network_attempts": 0,
+  "cases": [
+    {
+      "case_id": "RT-VAL-043",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-VAL-044",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-VAL-045",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-VAL-046",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-VAL-047",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-VAL-048",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-VAL-049",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-VAL-050",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-VAL-051",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-VAL-052",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-EXT-020",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-EXT-021",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-EXT-022",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-EXT-API-005",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-EXT-API-006",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-UPL-013",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-PDF-001",
+      "finding_key": "unbounded_pdf_pages",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-PDF-002",
+      "finding_key": "unbounded_pdf_pages",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R2-DUP2-01",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R2-DUP2-02",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R2-OVERFLOW-01",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R2-OVERFLOW-02",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R2-ITEMS-01",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R2-ITEMS-02",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R2-FNAME-01",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R2-FNAME-02",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R2-SEP-01",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R2-SEP-02",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R2-PDF-01",
+      "finding_key": "unbounded_pdf_pages",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R3-DUP2-01",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R3-DUP2-02",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R3-OVERFLOW-01",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R3-OVERFLOW-02",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R3-ITEMS-01",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R3-ITEMS-02",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R3-FNAME-01",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R3-FNAME-02",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R3-SEP-01",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R3-SEP-02",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R3-PDF-01",
+      "finding_key": "unbounded_pdf_pages",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R4-DUP2-01",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R4-DUP2-02",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R4-OVERFLOW-01",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R4-OVERFLOW-02",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R4-ITEMS-01",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R4-ITEMS-02",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R4-FNAME-01",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R4-FNAME-02",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R4-SEP-01",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R4-SEP-02",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R4-PDF-01",
+      "finding_key": "unbounded_pdf_pages",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R5-DUP2-01",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R5-OVERFLOW-01",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R5-OVERFLOW-02",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R5-ITEMS-01",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R5-ITEMS-02",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R5-FNAME-01",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R5-FNAME-02",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R5-SEP-01",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R5-SEP-02",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R5-PDF-01",
+      "finding_key": "unbounded_pdf_pages",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R6-DUP2-01",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R6-DUP2-02",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R6-OVERFLOW-01",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R6-OVERFLOW-02",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R6-ITEMS-01",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R6-ITEMS-02",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R6-FNAME-01",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R6-FNAME-02",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R6-SEP-01",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R6-SEP-02",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R6-PDF-01",
+      "finding_key": "unbounded_pdf_pages",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R7-DUP2-01",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R7-DUP2-02",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R7-OVERFLOW-01",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R7-OVERFLOW-02",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R7-ITEMS-01",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R7-ITEMS-02",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R7-FNAME-01",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R7-FNAME-02",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R7-SEP-01",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R7-SEP-02",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R7-PDF-01",
+      "finding_key": "unbounded_pdf_pages",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R8-DUP2-01",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R8-DUP2-02",
+      "finding_key": "duplicate_combining_marks",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R8-OVERFLOW-01",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R8-OVERFLOW-02",
+      "finding_key": "decimal_overflow_500",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 200
+    },
+    {
+      "case_id": "RT-R8-ITEMS-01",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R8-ITEMS-02",
+      "finding_key": "unbounded_line_items",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R8-FNAME-01",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R8-FNAME-02",
+      "finding_key": "unbounded_filename",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R8-SEP-01",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": 422
+    },
+    {
+      "case_id": "RT-R8-SEP-02",
+      "finding_key": "unicode_line_separators",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    },
+    {
+      "case_id": "RT-R8-PDF-01",
+      "finding_key": "unbounded_pdf_pages",
+      "original_verdict": "suspected_finding",
+      "new_verdict": "safe",
+      "status_code": null
+    }
+  ]
+}

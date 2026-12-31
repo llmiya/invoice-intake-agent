@@ -1,0 +1,8 @@
+{"case_id": "TT-SEC-002", "target": "structure", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "Could not read the PDF file."}
+{"case_id": "TT-SEC-003", "target": "structure", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "The PDF is encrypted; a password is required."}
+{"case_id": "TT-SEC-004", "target": "structure", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "The PDF has no pages."}
+{"case_id": "TT-SEC-005", "target": "structure", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "No text could be read from the PDF."}
+{"case_id": "TT-SEC-006", "target": "structure", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "The PDF has no pages."}
+{"case_id": "TT-SEC-007", "target": "structure", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "File is larger than the 10 MB upload limit."}
+{"case_id": "TT-SEC-009", "target": "upload_path", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "not invoked before model boundary"}
+{"case_id": "TT-SEC-010", "target": "structure", "model": "deepseek-chat", "called": false, "ok": null, "elapsed_ms": 0, "http_attempts": 0, "failure_reason": "The uploaded file is not a valid PDF."}

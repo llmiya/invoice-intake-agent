@@ -182,6 +182,11 @@ def _parse_vision_json(raw: str) -> dict[str, Any]:
 
 
 def _call_deepseek_vision(images: list[bytes]) -> str:
+    if len(images) > settings.max_pdf_pages:
+        raise VisionReviewError(
+            f"The vision request has {len(images)} pages; "
+            f"the maximum is {settings.max_pdf_pages}."
+        )
     api_key = settings.deepseek_api_key
     if not api_key:
         raise VisionReviewError("DEEPSEEK_API_KEY is not configured; add it to the local .env file.")

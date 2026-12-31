@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import json
 from decimal import Decimal
 from pathlib import Path
@@ -169,6 +170,8 @@ def test_extract_endpoint_maps_invalid_pdf(monkeypatch: pytest.MonkeyPatch) -> N
         ("invoice_number", "INV-2026-0101\u0000\nX"),
         ("vendor_name", "Northbridge Office Supplies Ltd\r\nX"),
         ("vendor_name", "Northbridge\tOffice Supplies Ltd"),
+        ("invoice_number", "INV-2026-0101\u2028X"),
+        ("vendor_name", "Northbridge\u2029Office Supplies Ltd"),
     ],
 )
 def test_parse_extraction_rejects_control_characters(field: str, value: str) -> None:
@@ -268,3 +271,205 @@ def test_extract_endpoint_maps_nonfinite_model_output_to_502(
     )
     assert response.status_code == 502
     assert "did not match the invoice schema" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029"])
+def test_parse_extraction_rejects_unicode_line_separators(separator: str) -> None:
+    line = {
+        **MODEL_OUTPUT["line_items"][0],
+        "description": f"line1{separator}line2",
+    }
+    with pytest.raises(extraction.ExtractionParseError) as excinfo:
+        extraction.parse_extraction(json.dumps({**MODEL_OUTPUT, "line_items": [line]}))
+    assert excinfo.value.status_code == 422
+
+
+def test_parse_extraction_rejects_too_many_line_items() -> None:
+    items = [dict(MODEL_OUTPUT["line_items"][0]) for _ in range(201)]
+    with pytest.raises(extraction.ExtractionParseError) as excinfo:
+        extraction.parse_extraction(
+            json.dumps({**MODEL_OUTPUT, "line_items": items})
+        )
+    assert excinfo.value.status_code == 422
+    assert "maximum count" in str(excinfo.value)
+
+
+def test_extract_endpoint_rejects_too_many_model_line_items(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    items = [dict(MODEL_OUTPUT["line_items"][0]) for _ in range(201)]
+    monkeypatch.setattr(extraction, "ocr_pdf", lambda pdf_bytes: "OCR text")
+    monkeypatch.setattr(
+        extraction,
+        "call_deepseek",
+        lambda ocr_text: json.dumps({**MODEL_OUTPUT, "line_items": items}),
+    )
+    response = client.post(
+        "/api/invoices/extract",
+        files={"file": ("INV-2026-0101.pdf", SAMPLE_PDF.read_bytes(), "application/pdf")},
+    )
+    assert response.status_code == 422
+
+
+def _make_pdf(page_count: int) -> bytes:
+    import pymupdf
+
+    document = pymupdf.open()
+    try:
+        for index in range(page_count):
+            page = document.new_page()
+            page.insert_text((72, 72), f"Page {index + 1}")
+        return document.tobytes()
+    finally:
+        document.close()
+
+
+def _make_encrypted_pdf() -> bytes:
+    import pymupdf
+
+    document = pymupdf.open()
+    try:
+        page = document.new_page()
+        page.insert_text((72, 72), "Synthetic encrypted invoice")
+        return document.tobytes(
+            encryption=pymupdf.PDF_ENCRYPT_AES_256,
+            owner_pw="owner-secret",
+            user_pw="user-secret",
+        )
+    finally:
+        document.close()
+
+
+def test_render_pdf_rejects_disguised_png_bytes() -> None:
+    with pytest.raises(extraction.InvalidPdfError):
+        extraction.render_pdf_pages(b"\x89PNG\r\n\x1a\n" + b"not a pdf")
+
+
+def test_render_pdf_pages_enforces_page_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        extraction,
+        "settings",
+        dataclasses.replace(extraction.settings, max_pdf_pages=2),
+    )
+    assert len(extraction.render_pdf_pages(_make_pdf(2), dpi=72)) == 2
+    with pytest.raises(extraction.InvalidPdfError):
+        extraction.render_pdf_pages(_make_pdf(3), dpi=72)
+
+
+def test_render_pdf_pages_enforces_pixel_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        extraction,
+        "settings",
+        dataclasses.replace(extraction.settings, max_pdf_render_pixels=1000),
+    )
+    with pytest.raises(extraction.InvalidPdfError):
+        extraction.render_pdf_pages(_make_pdf(1), dpi=72)
+
+
+def test_render_pdf_pages_rejects_encrypted_pdf() -> None:
+    with pytest.raises(extraction.InvalidPdfError):
+        extraction.render_pdf_pages(_make_encrypted_pdf())
+
+
+def test_extract_endpoint_rejects_disguised_non_pdf(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        extraction,
+        "call_deepseek",
+        lambda ocr_text: pytest.fail("The model must not run for disguised non-PDF bytes"),
+    )
+    response = client.post(
+        "/api/invoices/extract",
+        files={
+            "file": (
+                "disguised.pdf",
+                b"\x89PNG\r\n\x1a\n" + b"not a pdf",
+                "application/pdf",
+            )
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_parse_extraction_accepts_labelled_negative_discount_line() -> None:
+    payload = {
+        **MODEL_OUTPUT,
+        "line_items": [
+            {
+                "description": "Ergonomic office chair",
+                "quantity": "2",
+                "unit_price": "200.00",
+                "tax_rate": "0.20",
+            },
+            {
+                "description": "Loyalty discount",
+                "quantity": "1",
+                "unit_price": "-50.00",
+                "tax_rate": "0.20",
+            },
+        ],
+        "subtotal": "350.00",
+        "tax_amount": "70.00",
+        "total": "420.00",
+    }
+    invoice = extraction.parse_extraction(json.dumps(payload))
+    assert invoice.line_items[1].unit_price == Decimal("-50.00")
+
+
+def test_extract_endpoint_flags_currency_symbol_conflict(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        extraction,
+        "ocr_pdf",
+        lambda pdf_bytes: (
+            "Currency: EUR\nProcess automation review $1,500.00\nTotal $2,499.00"
+        ),
+    )
+    monkeypatch.setattr(
+        extraction,
+        "call_deepseek",
+        lambda ocr_text: json.dumps({**MODEL_OUTPUT, "currency": "EUR"}),
+    )
+    response = client.post(
+        "/api/invoices/extract",
+        files={"file": ("INV-2026-0101.pdf", SAMPLE_PDF.read_bytes(), "application/pdf")},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["currency_symbol_conflict"] is True
+
+    validation = client.post("/api/validate", json=body)
+    assert validation.status_code == 200
+    validation_body = validation.json()
+    assert validation_body["passed"] is False
+    assert any(
+        item["code"] == "CURRENCY_SYMBOL_CONFLICT"
+        for item in validation_body["exceptions"]
+    )
+
+
+def test_extract_endpoint_does_not_flag_matching_currency_symbol(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        extraction,
+        "ocr_pdf",
+        lambda pdf_bytes: "Currency: GBP\nTotal £1,260.00",
+    )
+    monkeypatch.setattr(
+        extraction,
+        "call_deepseek",
+        lambda ocr_text: json.dumps(MODEL_OUTPUT),
+    )
+    response = client.post(
+        "/api/invoices/extract",
+        files={"file": ("INV-2026-0101.pdf", SAMPLE_PDF.read_bytes(), "application/pdf")},
+    )
+    assert response.status_code == 200
+    assert response.json()["currency_symbol_conflict"] is False

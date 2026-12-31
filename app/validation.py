@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import unicodedata
-from decimal import Decimal
+from decimal import Decimal, DecimalException
 
 from .models import (
     ExceptionCode,
@@ -29,11 +29,67 @@ _DASH_TRANSLATION = str.maketrans(
     }
 )
 
+# Common Cyrillic/Greek lookalikes for identifier matching. ASCII lookalikes
+# such as 0/O or 1/I are deliberately not folded because they can be legitimate
+# distinctions in two different invoice numbers.
+_CONFUSABLE_TRANSLATION = str.maketrans(
+    {
+        "\u0410": "A", "\u0430": "a",  # Cyrillic A
+        "\u0412": "B", "\u0432": "b",  # Cyrillic Ve
+        "\u0421": "C", "\u0441": "c",  # Cyrillic Es
+        "\u0415": "E", "\u0435": "e",  # Cyrillic Ie
+        "\u041d": "H", "\u043d": "h",  # Cyrillic En
+        "\u0406": "I", "\u0456": "i",  # Cyrillic Byelorussian-Ukrainian I
+        "\u0408": "J", "\u0458": "j",  # Cyrillic Je
+        "\u041a": "K", "\u043a": "k",  # Cyrillic Ka
+        "\u041c": "M", "\u043c": "m",  # Cyrillic Em
+        "\u041e": "O", "\u043e": "o",  # Cyrillic O
+        "\u0420": "P", "\u0440": "p",  # Cyrillic Er
+        "\u0405": "S", "\u0455": "s",  # Cyrillic Dze
+        "\u0422": "T", "\u0442": "t",  # Cyrillic Te
+        "\u0423": "Y", "\u0443": "y",  # Cyrillic U
+        "\u0425": "X", "\u0445": "x",  # Cyrillic Ha
+        "\u0391": "A", "\u03b1": "a",  # Greek Alpha
+        "\u0392": "B", "\u03b2": "b",  # Greek Beta
+        "\u0395": "E", "\u03b5": "e",  # Greek Epsilon
+        "\u0397": "H", "\u03b7": "h",  # Greek Eta
+        "\u0399": "I", "\u03b9": "i",  # Greek Iota
+        "\u039a": "K", "\u03ba": "k",  # Greek Kappa
+        "\u039c": "M", "\u03bc": "m",  # Greek Mu
+        "\u039d": "N", "\u03bd": "n",  # Greek Nu
+        "\u039f": "O", "\u03bf": "o",  # Greek Omicron
+        "\u03a1": "P", "\u03c1": "p",  # Greek Rho
+        "\u03a4": "T", "\u03c4": "t",  # Greek Tau
+        "\u03a5": "Y", "\u03c5": "y",  # Greek Upsilon
+        "\u03a7": "X", "\u03c7": "x",  # Greek Chi
+        "\u0396": "Z", "\u03b6": "z",  # Greek Zeta
+    }
+)
+
 
 def _strip_invisible(text: str) -> str:
     """Remove zero-width/format/control characters that are not visible identity."""
     return "".join(
         char for char in text if unicodedata.category(char) not in {"Cf", "Cc"}
+    )
+
+
+def _strip_identifier_marks(text: str) -> str:
+    """Remove invisible combining marks (Mn/Me/Mc) and format/control chars."""
+    return "".join(
+        char
+        for char in text
+        if unicodedata.category(char) not in {"Cf", "Cc", "Mn", "Me", "Mc"}
+    )
+
+
+def _fold_digits(text: str) -> str:
+    """Fold every Unicode decimal digit (Arabic-Indic, Persian, etc.) to ASCII."""
+    return "".join(
+        str(unicodedata.digit(char))
+        if unicodedata.category(char) == "Nd"
+        else char
+        for char in text
     )
 
 
@@ -44,9 +100,40 @@ def _norm_text(value: str | None) -> str:
 
 
 def _norm_identifier(value: str | None) -> str:
-    """Normalize an invoice/PO identifier, including invisible and full-width variants."""
-    text = unicodedata.normalize("NFKC", value or "").translate(_DASH_TRANSLATION)
-    return "".join(_strip_invisible(text).split()).casefold()
+    """Normalize an invoice/PO identifier, including invisible/confusable variants."""
+    text = unicodedata.normalize("NFKC", value or "")
+    text = _strip_identifier_marks(text)
+    text = _fold_digits(text).translate(_DASH_TRANSLATION).translate(
+        _CONFUSABLE_TRANSLATION
+    )
+    return "".join(text.split()).casefold()
+
+
+def _differs_beyond_tolerance(expected: Decimal, actual: Decimal) -> bool:
+    try:
+        return abs(expected - actual) > MAX_AMOUNT_DRIFT
+    except (DecimalException, ArithmeticError):
+        return True
+
+
+def _line_sum(
+    invoice: Invoice, *, include_tax: bool
+) -> Decimal | None:
+    try:
+        if include_tax:
+            return sum(
+                (
+                    item.quantity * item.unit_price * item.tax_rate
+                    for item in invoice.line_items
+                ),
+                start=Decimal("0"),
+            )
+        return sum(
+            (item.quantity * item.unit_price for item in invoice.line_items),
+            start=Decimal("0"),
+        )
+    except (DecimalException, ArithmeticError):
+        return None
 
 
 def _add(
@@ -79,11 +166,26 @@ def validate_invoice(
             "vendor_name",
         )
 
-    expected_subtotal = sum(
-        (item.quantity * item.unit_price for item in invoice.line_items),
-        start=Decimal("0"),
-    )
-    if invoice.subtotal < 0:
+    if invoice.currency_symbol_conflict:
+        _add(
+            exceptions,
+            ExceptionCode.CURRENCY_SYMBOL_CONFLICT,
+            "blocking",
+            "The invoice currency symbol conflicts with the stated currency code; "
+            "review the currency before payment.",
+            "currency",
+        )
+
+    expected_subtotal = _line_sum(invoice, include_tax=False)
+    if expected_subtotal is None:
+        _add(
+            exceptions,
+            ExceptionCode.AMOUNT_MISMATCH,
+            "blocking",
+            "Line-item subtotal could not be calculated safely; check the amounts.",
+            "subtotal",
+        )
+    elif invoice.subtotal < 0:
         _add(
             exceptions,
             ExceptionCode.AMOUNT_MISMATCH,
@@ -91,7 +193,7 @@ def validate_invoice(
             f"The stated subtotal is {invoice.subtotal}; monetary amounts must be non-negative.",
             "subtotal",
         )
-    elif abs(expected_subtotal - invoice.subtotal) > MAX_AMOUNT_DRIFT:
+    elif _differs_beyond_tolerance(expected_subtotal, invoice.subtotal):
         _add(
             exceptions,
             ExceptionCode.AMOUNT_MISMATCH,
@@ -100,11 +202,16 @@ def validate_invoice(
             "subtotal",
         )
 
-    expected_tax = sum(
-        (item.quantity * item.unit_price * item.tax_rate for item in invoice.line_items),
-        start=Decimal("0"),
-    )
-    if invoice.tax_amount < 0:
+    expected_tax = _line_sum(invoice, include_tax=True)
+    if expected_tax is None:
+        _add(
+            exceptions,
+            ExceptionCode.TAX_MISMATCH,
+            "blocking",
+            "Line-item tax could not be calculated safely; check the amounts.",
+            "tax_amount",
+        )
+    elif invoice.tax_amount < 0:
         _add(
             exceptions,
             ExceptionCode.TAX_MISMATCH,
@@ -112,7 +219,7 @@ def validate_invoice(
             f"The stated tax amount is {invoice.tax_amount}; monetary amounts must be non-negative.",
             "tax_amount",
         )
-    elif abs(expected_tax - invoice.tax_amount) > MAX_AMOUNT_DRIFT:
+    elif _differs_beyond_tolerance(expected_tax, invoice.tax_amount):
         _add(
             exceptions,
             ExceptionCode.TAX_MISMATCH,
@@ -121,8 +228,19 @@ def validate_invoice(
             "tax_amount",
         )
 
-    expected_total = invoice.subtotal + invoice.tax_amount
-    if invoice.total < 0:
+    try:
+        expected_total: Decimal | None = invoice.subtotal + invoice.tax_amount
+    except (DecimalException, ArithmeticError):
+        expected_total = None
+    if expected_total is None:
+        _add(
+            exceptions,
+            ExceptionCode.TOTAL_MISMATCH,
+            "blocking",
+            "Subtotal plus tax could not be calculated safely; check the amounts.",
+            "total",
+        )
+    elif invoice.total < 0:
         _add(
             exceptions,
             ExceptionCode.TOTAL_MISMATCH,
@@ -130,7 +248,7 @@ def validate_invoice(
             f"The stated total is {invoice.total}; monetary amounts must be non-negative.",
             "total",
         )
-    elif abs(expected_total - invoice.total) > MAX_AMOUNT_DRIFT:
+    elif _differs_beyond_tolerance(expected_total, invoice.total):
         _add(
             exceptions,
             ExceptionCode.TOTAL_MISMATCH,
@@ -190,7 +308,14 @@ def validate_invoice(
                     "The invoice currency does not match the purchase order currency.",
                     "currency",
                 )
-            if invoice.total > purchase_order.authorized_amount + MAX_AMOUNT_DRIFT:
+            try:
+                exceeds_po = (
+                    invoice.total
+                    > purchase_order.authorized_amount + MAX_AMOUNT_DRIFT
+                )
+            except (DecimalException, ArithmeticError):
+                exceeds_po = True
+            if exceeds_po:
                 _add(
                     exceptions,
                     ExceptionCode.EXCEEDS_PO,

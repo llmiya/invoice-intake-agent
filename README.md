@@ -23,7 +23,7 @@ This repository is the Day 4 milestone of a portfolio project for UK/EU operatio
 - **20 synthetic invoice PDFs** across 3 layouts and 3 currencies
 - **20 ground-truth JSON files** with expected fields and expected exception codes
 - Supplier master, purchase orders, and processed-invoice ledger
-- **89 passing tests** (41 original + 39 white-team regression cases for duplicate normalization, negative amounts, non-finite JSON, control characters and bounded text + 9 red-team harness tests; tests mock OCR/model calls and never need a real API key)
+- **137 passing tests** (local, no API key; includes red-team and test-team harness tests plus round-1/round-2 white-team regression coverage for duplicate normalization, negative/discount amounts, non-finite or overflowing JSON, control characters/Unicode separators, bounded text/lists/filenames and PDF page limits; OCR/model calls are mocked)
 - **20/20 invoice labels match the validation engine**
 
 ## Architecture
@@ -49,7 +49,7 @@ Source / feedback loop:
 - **Export** produces a CSV or mock accounting-system payload.
 - **Evals** run on the ground-truth set before any claim is made about quality.
 - **Vision review (optional):** a separate second-pass check compares header and amount fields, read independently from the rendered page images by `deepseek-flash`, with the primary extraction. It is disabled by default, triggers only on flagged invoices (or `force=true`), and never overwrites deterministic validation.
-- **Red-team harness:** a seeded, local-only adversarial loop generates and executes validation, model-boundary, upload, PDF, prompt-injection-replay and vision-trigger cases, records verdicts/evidence, and adapts the next round from reproduced findings. The latest post-fix 8-round run is under `reports/redteam-8rounds/`; the original baseline remains archived under `reports/redteam/`. It never auto-fixes application code or calls a live model.
+- **Red-team harness:** a seeded, local-only adversarial loop generates and executes validation, model-boundary, upload, PDF, prompt-injection-replay and vision-trigger cases, records verdicts/evidence, and adapts the next round from reproduced findings. The archived 8-round pre-fix run is under `reports/redteam-8rounds/`; the white-team post-fix rerun is under `reports/white-team/redteam-8rounds-rerun/`. It never auto-fixes application code or calls a live model.
 
 ## Quickstart
 
@@ -216,18 +216,25 @@ also replay **39/39 safe**. See
 fresh run under [`reports/white-team/redteam-rerun/`](reports/white-team/redteam-rerun/)
 and [`docs/redteam.md`](docs/redteam.md).
 
-The post-fix **8-round run** (`20261231`, commit `dede6d5`, expanded catalogue)
-contains **208 cases**: 205 local executions, 3 unexecuted `needs_live` specs,
-111 local `safe`, 94 `suspected_finding`, 0 harness `error`, 0 network attempts,
-0 live calls and **6 new open findings** (1 high, 2 medium, 3 low). The original
-five finding families all produce zero suspected results in this run. New gaps
-include a residual duplicate bypass via Unicode combining marks, finite
-`Decimal` arithmetic overflow causing HTTP 500, unbounded PDF page counts and
-line-item arrays, multi-kilobyte filename metadata, and U+2028/U+2029
-separators. These are recorded only; production code was not changed. See
-[`reports/redteam-8rounds/summary.md`](reports/redteam-8rounds/summary.md) and
-[`findings.jsonl`](reports/redteam-8rounds/findings.jsonl). Live LLM/vision
-attacks are never executed by the default command.
+The archived **8-round pre-fix run** (`20261231`, expanded catalogue, commit
+`4d07eb9`) contains **208 cases**: 205 local executions, 3 unexecuted
+`needs_live` specs, 111 local `safe`, 94 `suspected_finding`, 0 harness
+`error`, and **6 findings** (1 high, 2 medium, 3 low) involving Unicode
+combining marks/confusables, finite `Decimal` arithmetic overflow, unbounded
+PDF page counts, multi-kilobyte filename metadata, unbounded line-item arrays,
+and U+2028/U+2029 separators. It remains preserved at
+[`reports/redteam-8rounds/`](reports/redteam-8rounds/).
+
+White-team round 2 fixed all six findings and the offline-deterministic
+test-team issues. A fresh 8-round local rerun reports **131 cases**: 128 local
+`safe`, 0 `suspected_finding`, 0 `error`, 3 needs-live specs not executed and
+0 findings; the original 94 suspected evidence cases replay **94/94 safe**.
+Test-team offline structural rerun records 8 safe and 27 needs_live (no live
+model calls). Five test-team cases remain live OCR/model-quality residuals and
+require an approved live re-run. See
+[`reports/white-team/round2-fix-report.md`](reports/white-team/round2-fix-report.md)
+and [`docs/redteam.md`](docs/redteam.md). Live LLM/vision attacks are never
+executed by the default command.
 
 ## Repository layout
 
@@ -267,8 +274,8 @@ reports/
   day04_accuracy.md        field-level accuracy report (20 invoices, 380 checks)
   day04_failures.json      failure list (currently empty) and representation differences
   redteam/                 archived baseline: cases.jsonl, results.jsonl, findings.jsonl, summary.md, progress.md
-  white-team/              fix report, original-evidence replay and 4-round post-fix rerun
-  redteam-8rounds/         latest post-fix 8-round run and six open findings
+  white-team/              round 1/2 fix reports, evidence replays and post-fix reruns
+  redteam-8rounds/         archived 8-round pre-fix run (six findings fixed in round 2)
 scripts/
   generate_invoices.py deterministic synthetic dataset generator
   check_dataset.py     checks all labels against the validation engine
@@ -316,7 +323,7 @@ Current results (2026-12-31, development set of 20 synthetic invoices):
 
 | Check | Result |
 |---|---:|
-| Unit/API tests | 89 passed (41 original + 39 white-team + 9 red-team) |
+| Unit/API tests | 137 passed (local, no API key; includes red-team/test-team harness and white-team regression coverage) |
 | Invoice labels checked against validation | 20 / 20 PASS |
 | PDFs extracted into valid structured output | 20 / 20 |
 | Field checks vs ground truth (11 header/amount fields + 4 per line-item row) | 380 / 380 (100.0%) |
@@ -336,7 +343,7 @@ See [docs/eval.md](docs/eval.md) for the planned metrics and the exact extractio
 - **Day 3 (done):** PDF field extraction with DeepSeek, batch run over 20 invoices, API tests, README
 - **Day 4 (done):** field-level evaluation report against ground truth (380/380 on the synthetic dev set), evaluation tests and reproduction doc; no failed fields to repair
 - **Vision review (2026-12-31):** optional `deepseek-flash` second-pass review against rendered page images, with independent trigger function and endpoint; live check on synthetic sample matched all 9 fields
-- **Red-team harness (2026-12-31):** archived 4-round baseline recorded 5 findings; white-team fixes at `dede6d5` resolved them; post-fix 8-round run records 6 new open findings without changing production logic
+- **Red-team harness (2026-12-31):** archived 4-round baseline and 8-round pre-fix run recorded 5 and 6 findings; white-team rounds 1 and 2 fixed them, with fresh reruns recording zero findings. Test-team PDF campaign's deterministic fixes are in; five live OCR/model-quality cases remain for an approved live re-run.
 - **Day 5:** human-review queue UI, confidence thresholds
 - **Day 6:** approval flow, audit log, CSV export
 - **Day 7–9:** Docker Compose + PostgreSQL + Redis/worker on Alibaba Cloud, GitHub Actions deploy, Caddy HTTPS, backups/logging
@@ -347,10 +354,10 @@ See [docs/eval.md](docs/eval.md) for the planned metrics and the exact extractio
 - Only synthetic data is committed.
 - Do not commit `.env` or API keys; `.env` is git-ignored, see `.env.example`.
 - Workflow logs and reports never print secrets or API keys.
-- The red-team harness never inspects `.env`, logs secret values or calls a live model by default; the latest 8-round run has 208 synthetic cases (205 local executions and 3 unexecuted replay specs).
+- The red-team harness never inspects `.env`, logs secret values or calls a live model by default; the archived 8-round run has 208 synthetic cases, the post-fix rerun 131 cases (128 local safe and 3 unexecuted replay specs).
 - Do not use real client invoices in a public demo.
 - A real client engagement needs a data-processing/confidentiality agreement before handling live financial documents.
 
 ## Status
 
-**Day 4 complete:** field-level evaluation script, accuracy report (20 invoices, 380 field checks, 0 failures) and reproduction doc remain unchanged. Optional second-pass vision review and the local red-team harness were added 2026-12-31. White-team commit `dede6d5` fixed the original five findings; the post-fix 8-round run in `reports/redteam-8rounds/` records six new open findings (1 high, 2 medium, 3 low) without modifying production code. Full suite: **89 passed**. Next: Day 5 human-review queue UI.
+**Day 4 complete:** field-level evaluation script, accuracy report (20 invoices, 380 field checks, 0 failures) and reproduction doc remain unchanged. Optional second-pass vision review and the local red-team harness were added 2026-12-31. White-team round 1 (`dede6d5`) fixed the original five findings; round 2 fixed the six findings in `reports/redteam-8rounds/` plus deterministic test-team PDF issues. See `reports/white-team/round2-fix-report.md` for residual live OCR/model cases. Full suite: **137 passed**. Next: Day 5 human-review queue UI.

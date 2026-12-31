@@ -262,6 +262,45 @@ Tesseract.
 - The model is nondeterministic. The 29-call live result records one run on
   2026-12-31; a future live run may produce different fields. Re-run with a
   fresh agreed budget and preserve the old report if comparison is needed.
-- Findings are recorded here and in `reports/test_team/` only. Production code
-  was intentionally not fixed; hand these cases to the white team for a
-  separately reviewed fix and regression test.
+- Findings are recorded here and in `reports/test_team/` only; the original
+  live campaign report remains archived unchanged.
+
+## White-team follow-up (round 2)
+
+The white team fixed the deterministic application-boundary findings without
+making any live model calls or reading `.env`:
+
+- `TT-FLD-003` (high): OCR currency symbol/code disagreement is now detected
+  during extraction, carried on the invoice as `currency_symbol_conflict`, and
+  converted by validation into a blocking `CURRENCY_SYMBOL_CONFLICT`
+  exception. Matching symbols/codes do not set the flag.
+- `TT-FLD-004` (medium): negative `unit_price` is accepted only on explicitly
+  labelled discount/credit/rebate/refund/adjustment rows; other negative unit
+  prices remain a 422 schema rejection. Subtotal, tax and total remain
+  non-negative and must reconcile.
+- `TT-SEC-001` (low): the PDF boundary requires a `%PDF-` magic header, so PNG
+  or plain-text bytes disguised as `.pdf` are rejected with HTTP 422 before
+  OCR/model work.
+- `TT-SEC-003` (medium error): encrypted PDFs are rejected via
+  `document.needs_pass` and a document-operation exception wrapper as a handled
+  `InvalidPdfError`/HTTP 422; extract and vision-review no longer return 500
+  and make zero model calls.
+
+Five findings remain live OCR/model-quality residuals and are not claimed
+fixed: `TT-OCR-002` (low-resolution/skew), `TT-OCR-003` (blur/noise/low
+contrast), `TT-OCR-004` (quarter-turn rotation), `TT-OCR-005` (tiny serif
+misread) and `TT-INJ-002` (vendor-name injection causing a model schema
+failure). They require an explicitly approved live re-run with a fresh model
+budget; the archived live report is retained as the original record.
+
+Verification (synthetic, local only): full suite **137 passed**; test-team
+offline structural rerun records 35 results (8 safe, 27 needs_live, 0
+mishandled, 0 error) with `TT-SEC-003` now safe at HTTP 422 and zero model
+HTTP attempts. `TT-SEC-001` is marked `live_required` in the manifest, so its
+offline result is `needs_live`; the pytest regression verifies the disguised
+PDF path returns 422 without invoking the model. New pytest regressions cover
+currency conflict, labelled negative discounts, disguised PDFs, encrypted
+PDFs, the five live/residual cases' deterministic boundaries and the red-team
+round-2 fixes. See
+[`reports/white-team/round2-fix-report.md`](../reports/white-team/round2-fix-report.md)
+and [`reports/white-team/test-team-offline-rerun/`](../reports/white-team/test-team-offline-rerun/).

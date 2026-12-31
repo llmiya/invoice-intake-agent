@@ -110,3 +110,101 @@ def test_validate_endpoint_rejects_oversized_line_description() -> None:
 def test_validate_endpoint_rejects_control_characters_in_text() -> None:
     invoice = {**VALID_INVOICE, "invoice_number": "INV-API-001\nX"}
     assert client.post("/api/validate", json=invoice).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("customer_name", "Meridian\u2028Retail Ltd"),
+        ("customer_name", "Meridian\u2029Retail Ltd"),
+    ],
+)
+def test_validate_endpoint_rejects_unicode_line_separators(
+    field: str, value: str
+) -> None:
+    response = client.post("/api/validate", json={**VALID_INVOICE, field: value})
+    assert response.status_code == 422
+
+
+def test_validate_endpoint_rejects_unicode_separator_in_line_description() -> None:
+    invoice = {
+        **VALID_INVOICE,
+        "line_items": [
+            {**VALID_INVOICE["line_items"][0], "description": "line1\u2028line2"}
+        ],
+    }
+    assert client.post("/api/validate", json=invoice).status_code == 422
+
+
+def test_validate_endpoint_rejects_too_many_line_items() -> None:
+    items = [
+        {
+            "description": "Synthetic line item",
+            "quantity": "1",
+            "unit_price": "0.01",
+            "tax_rate": "0",
+        }
+        for _ in range(201)
+    ]
+    invoice = {
+        **VALID_INVOICE,
+        "line_items": items,
+        "subtotal": "2.01",
+        "tax_amount": "0",
+        "total": "2.01",
+    }
+    assert client.post("/api/validate", json=invoice).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"subtotal": "9e999999", "tax_amount": "9e999999", "total": "0"},
+        {
+            "line_items": [
+                {
+                    "description": "Overflowing line",
+                    "quantity": "1e999999",
+                    "unit_price": "1e999999",
+                    "tax_rate": "0",
+                }
+            ],
+            "subtotal": "0",
+            "tax_amount": "0",
+            "total": "0",
+        },
+    ],
+)
+def test_validate_endpoint_blocks_extreme_finite_decimals(overrides: dict) -> None:
+    response = client.post("/api/validate", json={**VALID_INVOICE, **overrides})
+    assert response.status_code == 200
+    assert response.json()["passed"] is False
+
+
+def test_upload_rejects_oversized_filename() -> None:
+    response = client.post(
+        "/api/invoices/upload",
+        files={"file": ("f" * 4000 + ".pdf", b"%PDF-1.4", "application/pdf")},
+    )
+    assert response.status_code == 422
+
+
+def test_extract_rejects_oversized_filename_before_ocr(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.extraction.ocr_pdf",
+        lambda pdf_bytes: pytest.fail("OCR must not run for an invalid filename"),
+    )
+    response = client.post(
+        "/api/invoices/extract",
+        files={"file": ("f" * 4000 + ".pdf", b"%PDF-1.4", "application/pdf")},
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("filename", ["invoice\u2028.pdf", "invoice\u2029.pdf"])
+def test_upload_rejects_line_separators_in_filename(filename: str) -> None:
+    response = client.post(
+        "/api/invoices/upload",
+        files={"file": (filename, b"%PDF-1.4", "application/pdf")},
+    )
+    assert response.status_code == 422
