@@ -122,6 +122,11 @@ def test_vision_review_matches_normalized_fields(monkeypatch: pytest.MonkeyPatch
             }
         )
 
+    monkeypatch.setattr(
+        vision_review,
+        "settings",
+        replace(settings, deepseek_api_key="test-key"),
+    )
     monkeypatch.setattr(vision_review, "render_pdf_pages", lambda pdf_bytes, dpi: [b"page-image"])
     monkeypatch.setattr(vision_review, "post_chat_completion", fake_post)
 
@@ -147,6 +152,11 @@ def test_vision_review_reports_mismatches(monkeypatch: pytest.MonkeyPatch) -> No
         "vendor_name": "Another Vendor Ltd",
         "total": "999.00",
     }
+    monkeypatch.setattr(
+        vision_review,
+        "settings",
+        replace(settings, deepseek_api_key="test-key"),
+    )
     monkeypatch.setattr(vision_review, "render_pdf_pages", lambda pdf_bytes, dpi: [b"page-image"])
     monkeypatch.setattr(
         vision_review,
@@ -179,7 +189,7 @@ def test_vision_review_endpoint_force_triggers_and_matches(monkeypatch: pytest.M
     monkeypatch.setattr(
         vision_review,
         "settings",
-        replace(settings, vision_review_enabled=True),
+        replace(settings, vision_review_enabled=True, deepseek_api_key="test-key"),
     )
     monkeypatch.setattr(vision_review, "render_pdf_pages", lambda pdf_bytes, dpi: [b"page-image"])
     monkeypatch.setattr(
